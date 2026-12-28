@@ -1,0 +1,248 @@
+Detectar idioma
+Intercambiar
+Ruso
+Pegar
+Borrar
+Copiar
+Guardar
+PDF como…
+Varios archivos
+Escribir texto
+Más
+Abrir archivo
+Traducir
+Atrás
+Siguiente
+Inglés
+Japonés
+Chino simplificado
+Chino tradicional
+Coreano
+Árabe
+Vietnamita
+Hebreo
+Indonesio
+Español
+Italiano
+Alemán
+Polaco
+Portugués
+Tailandés
+Turco
+Ucraniano
+Francés
+Hindi
+Traductor
+No se pudo cargar el editor de Windows.
+Cancelar
+Texto
+Archivos
+Editar texto
+páginas
+página
+páginas
+Escribe texto o abre un archivo
+La traducción aparecerá aquí
+Otro archivo
+Abrir otro archivo
+O arrastra aquí un PDF, CBZ, ZIP o una imagen
+Abrir carpeta
+Original
+Traducción
+Indica el idioma, por ejemplo portugués o pt-BR.
+Otro idioma
+No se pudo abrir el diálogo.
+No se pudo abrir el menú.
+Glosario…
+Revisar
+Fuente del PDF
+Cómic
+Cómic en negrita
+Normal
+Tamaño del texto en PDF
+100% · Auto
+Guardar texto como…
+Guardar PDF como…
+Actualizar PDF sin traducir
+Volver a traducir
+Atajos de teclado
+No se pudo cargar el menú.
+Solo se puede abrir una carpeta o un PDF.
+No se pudo abrir la lista de idiomas.
+Otro idioma…
+No se pudo cargar la lista de idiomas.
+Usa la extensión .pdf para traducir los bocadillos.
+PDF con bocadillos traducidos (*.pdf)
+Texto UTF-8 (*.txt)
+PDF de texto (*.pdf)
+Todos los formatos compatibles
+Texto (*.txt, *.md)
+Archivos (*.cbz, *.zip)
+Imágenes
+Texto OCR (*.json)
+Todos los archivos
+Guardar PDF con bocadillos traducidos
+Guardar traducción
+Abrir original
+Procesar por lotes
+Elige una carpeta para los PDF
+Elige la carpeta de imágenes
+Elige una carpeta del disco.
+Documento PDF (*.pdf)
+Libros y archivos
+Texto y OCR
+Guardar PDF combinado
+Añadir archivos
+Demasiados archivos. Añádelos por grupos.
+Usa la extensión .pdf.
+Añade archivos o arrástralos aquí.
+Pulsa «Iniciar» y elige una carpeta para los PDF.
+Cambia el orden con «Subir» y «Bajar».
+Elige otro nombre para conservar el original.
+No se pudo abrir la ventana de lotes.
+Hay cambios sin guardar. ¿Descartarlos y continuar?
+No se encontró texto.
+Guardando PDF…
+Los archivos se procesan en este equipo
+Traducir y guardar PDF
+Guardar PDF
+Actualizar PDF
+Abrir PDF
+caracteres
+carácter
+caracteres
+Carpeta de destino
+PDF anterior
+PDF guardado
+Abriendo archivo…
+Guardando traducción…
+Preparando PDF con bocadillos…
+Preparando archivos…
+Iniciando el motor local…
+Error en la operación.
+Operación cancelada
+Sin texto. Comprueba el idioma de origen
+Listo para traducir
+Traducción guardada
+Texto listo. PDF sin guardar
+PDF guardado · Avisos
+Error en la operación
+Cambió el original o el idioma. ¿Insertar la traducción de la derecha?
+Cambió el original o el idioma. ¿Usar la traducción actual?
+Pulsa «Actualizar PDF» para crear una copia
+Actualiza la traducción
+Deteniendo…
+Una línea por bocadillo
+Cambios sin guardar
+Archivo abierto
+Idiomas intercambiados
+Segunda pasada para revisar el texto
+Traducción rápida en una pasada
+Glosario vacío
+Se usará el glosario
+Traducción de página copiada
+Portapapeles no disponible
+Iniciar…
+Para escaneos, elige el idioma de origen. Solo se traduce el texto.
+Traducción editada
+Preparando el motor…
+No se encontró un nombre libre.
+Operación cancelada.
+No se pudo identificar el archivo original.
+No se pudo crear el PDF.
+No se encontró la carpeta del PDF.
+Añade archivos a la lista.
+Elige un nombre distinto del original.
+Elige la carpeta de destino.
+Abriendo
+Detenido
+Listo
+Informe de traducción
+Archivo UTF-16 dañado.
+Guarda el texto en UTF-8 o UTF-16 con BOM.
+El archivo no contiene texto legible.
+Elige un PDF para traducir los bocadillos.
+Faltan la maquetación o la traducción.
+No hay traducción para guardar.
+Elige TXT, MD o PDF.
+Se necesita la carpeta del proyecto con manga_translator.
+Se cerró el lector de documentos.
+El lector no responde. Revisa Python y requirements-manga.txt.
+Traducción cancelada.
+Inicia el servicio de traducción o añade models/translation.gguf.
+Error al iniciar el motor. Consulta logs/manga-translator.log.
+El motor tardó más de tres minutos en iniciar.
+El motor aún no está listo.
+Motor no disponible. Vuelve a traducir.
+Se perdió la conexión con el motor.
+Respuesta local no válida.
+El motor no devolvió texto.
+Escribe el idioma o el código, por ejemplo pt-BR
+Elegir
+Cancelar
+Glosario
+Nombres y términos de esta sesión, un par por línea.
+Por ejemplo, Akira = Ákira
+Aplicar
+Acción
+Traducir cada archivo o carpeta a un PDF separado
+Traducir imágenes y combinarlas en un PDF
+Combinar imágenes en un PDF sin traducir
+Añadir archivos…
+Añadir carpeta…
+Subir
+Bajar
+Quitar
+Idioma de la interfaz
+Idioma del sistema
+No se pudo guardar el idioma.
+Avisos
+Ruta no válida.
+Resultado no disponible.
+No se pudo abrir el resultado. Error de Windows
+No se pudo elegir el archivo. Error de Windows
+Reemplazar archivo
+No se pudo leer la carpeta.
+No hay imágenes en la carpeta.
+Error del selector de archivos de Windows
+Páginas
+En cola
+Páginas
+Archivo no disponible o formato no compatible.
+Solo se pueden combinar imágenes. Quita este archivo de la lista.
+Leyendo páginas
+Maquetando PDF
+El nuevo PDF se guardará junto al original
+Texto traducido. No se pudo guardar el PDF.
+El texto está en el editor. Pulsa «Guardar PDF» para reintentar.
+Listo en
+s
+traducción
+en bocadillos
+Varios archivos y creación de PDF
+Acción principal
+Guardar como…
+PDF ilustrado
+Cancelar operación
+En PDF ilustrados usa una línea por bocadillo.
+Una línea vacía conserva el original.
+No se pudo guardar el PDF en
+Lectura
+Maquetación
+Creación del PDF
+Error
+Informe
+PDF guardados
+Errores
+Archivos con avisos
+Informe guardado en
+No se pudo guardar el informe.
+No se pudo leer el archivo.
+No se pudo guardar el archivo.
+No se pudo iniciar Python. Revisa MANGA_PYTHON.
+No se pudo iniciar el lector.
+No se encontró un puerto local.
+Error al iniciar llama-server.exe.
+Respuesta del servidor de traducción HTTP
+Revisa el motor y el contexto.
+El motor no responde.

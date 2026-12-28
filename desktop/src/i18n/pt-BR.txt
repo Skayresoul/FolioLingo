@@ -1,0 +1,248 @@
+Detectar idioma
+Inverter idiomas
+Russo
+Colar
+Limpar
+Copiar
+Salvar
+PDF como…
+Vários arquivos
+Digitar texto
+Mais
+Abrir arquivo
+Traduzir
+Voltar
+Avançar
+Inglês
+Japonês
+Chinês simplificado
+Chinês tradicional
+Coreano
+Árabe
+Vietnamita
+Hebraico
+Indonésio
+Espanhol
+Italiano
+Alemão
+Polonês
+Português
+Tailandês
+Turco
+Ucraniano
+Francês
+Hindi
+Tradutor
+Não foi possível carregar o editor do Windows.
+Cancelar
+Texto
+Arquivos
+Editar texto
+páginas
+página
+páginas
+Digite um texto ou abra um arquivo
+A tradução aparecerá aqui
+Outro arquivo
+Abrir outro arquivo
+Ou arraste um PDF, CBZ, ZIP ou uma imagem
+Abrir pasta
+Original
+Tradução
+Informe o idioma, por exemplo português ou pt-BR.
+Outro idioma
+Não foi possível abrir a janela.
+Não foi possível abrir o menu.
+Glossário…
+Revisão
+Fonte do PDF
+Quadrinhos
+Quadrinhos em negrito
+Normal
+Tamanho do texto no PDF
+100% · Auto
+Salvar texto como…
+Salvar PDF como…
+Atualizar PDF sem traduzir
+Traduzir novamente
+Atalhos de teclado
+Não foi possível carregar o menu.
+Só é possível abrir uma pasta ou um PDF.
+Não foi possível abrir a lista de idiomas.
+Outro idioma…
+Não foi possível carregar os idiomas.
+Use a extensão .pdf para traduzir os balões.
+PDF com balões traduzidos (*.pdf)
+Texto UTF-8 (*.txt)
+PDF de texto (*.pdf)
+Todos os formatos aceitos
+Texto (*.txt, *.md)
+Arquivos (*.cbz, *.zip)
+Imagens
+Texto OCR (*.json)
+Todos os arquivos
+Salvar PDF com balões traduzidos
+Salvar tradução
+Abrir original
+Processamento em lote
+Escolha a pasta dos PDFs
+Escolha a pasta de imagens
+Escolha uma pasta no disco.
+Documento PDF (*.pdf)
+Livros e arquivos
+Texto e OCR
+Salvar PDF combinado
+Adicionar arquivos
+Muitos arquivos. Adicione em grupos.
+Use a extensão .pdf.
+Adicione arquivos ou arraste para cá.
+Clique em Iniciar e escolha uma pasta para os PDFs.
+Use Subir e Descer para reordenar as páginas.
+Escolha outro nome para preservar o original.
+Não foi possível abrir o processamento em lote.
+Há alterações não salvas. Descartar e continuar?
+Nenhum texto encontrado.
+Salvando PDF…
+Os arquivos são processados neste computador
+Traduzir e salvar PDF
+Salvar PDF
+Atualizar PDF
+Abrir PDF
+caracteres
+caractere
+caracteres
+Pasta de destino
+PDF anterior
+PDF salvo
+Abrindo arquivo…
+Salvando tradução…
+Preparando PDF com balões…
+Preparando arquivos…
+Iniciando o mecanismo local…
+Falha na operação.
+Operação cancelada
+Sem texto. Confira o idioma de origem
+Pronto para traduzir
+Tradução salva
+Texto pronto. PDF não salvo
+PDF salvo · Avisos
+Falha na operação
+O original ou idioma mudou. Inserir a tradução à direita?
+O original ou idioma mudou. Usar a tradução atual?
+Clique em Atualizar PDF para criar uma cópia
+Atualize a tradução
+Parando…
+Uma fala por linha
+Alterações não salvas
+Arquivo aberto
+Idiomas invertidos
+Segunda passagem para revisão
+Tradução rápida em uma etapa
+Glossário vazio
+O glossário será usado
+Tradução da página copiada
+Área de transferência indisponível
+Iniciar…
+Para digitalizações, escolha o idioma de origem. Só o texto é traduzido.
+Tradução editada
+Preparando o mecanismo…
+Nenhum nome disponível.
+Operação cancelada.
+Não foi possível identificar o arquivo original.
+Não foi possível criar o PDF.
+Pasta do PDF não encontrada.
+Adicione arquivos à lista.
+Escolha um nome diferente dos originais.
+Escolha a pasta de destino.
+Abrindo
+Interrompido
+Concluído
+Relatório de tradução
+Arquivo UTF-16 corrompido.
+Salve o texto em UTF-8 ou UTF-16 com BOM.
+O arquivo não contém texto legível.
+Escolha um PDF para traduzir os balões.
+É preciso ter o layout e a tradução.
+Nenhuma tradução para salvar.
+Escolha TXT, MD ou PDF.
+É necessária a pasta do projeto com manga_translator.
+O leitor de documentos foi fechado.
+O leitor não responde. Confira Python e requirements-manga.txt.
+Tradução cancelada.
+Inicie o serviço de tradução ou adicione models/translation.gguf.
+Falha ao iniciar. Veja logs/manga-translator.log.
+O mecanismo levou mais de três minutos para iniciar.
+O mecanismo ainda não está pronto.
+Mecanismo indisponível. Traduza novamente.
+Conexão com o mecanismo perdida.
+Resposta local inválida.
+O mecanismo não retornou texto.
+Digite o idioma ou código, por exemplo pt-BR
+Escolher
+Cancelar
+Glossário
+Nomes e termos da sessão, um par por linha.
+Por exemplo, Tokyo = Tóquio
+Aplicar
+Ação
+Traduzir cada arquivo ou pasta para um PDF separado
+Traduzir imagens e juntar em um PDF
+Juntar imagens em um PDF sem traduzir
+Adicionar arquivos…
+Adicionar pasta…
+Subir
+Descer
+Remover
+Idioma da interface
+Idioma do sistema
+Não foi possível salvar o idioma.
+Avisos
+Caminho inválido.
+Resultado indisponível.
+Falha ao abrir o resultado. Erro do Windows
+Falha ao escolher o arquivo. Erro do Windows
+Substituir arquivo
+Não foi possível ler a pasta.
+A pasta não tem imagens.
+Erro no seletor de arquivos do Windows
+Páginas
+Na fila
+Páginas
+Arquivo indisponível ou formato incompatível.
+Só é possível juntar imagens. Remova este arquivo da lista.
+Lendo páginas
+Formatando PDF
+O novo PDF será salvo junto ao original
+Texto traduzido. Falha ao salvar PDF.
+O texto está no editor. Clique em Salvar PDF para tentar novamente.
+Concluído em
+s
+tradução
+nos balões
+Vários arquivos e criação de PDF
+Ação principal
+Salvar como…
+PDF ilustrado
+Cancelar operação
+Em PDFs ilustrados, use uma fala por linha.
+Uma linha vazia mantém a fala original.
+Falha ao salvar o PDF em
+Leitura
+Diagramação
+Criação do PDF
+Erro
+Relatório
+PDFs salvos
+Erros
+Arquivos com avisos
+Relatório salvo em
+Falha ao salvar o relatório.
+Falha ao ler o arquivo.
+Falha ao salvar o arquivo.
+Falha ao iniciar Python. Confira MANGA_PYTHON.
+Falha ao iniciar o leitor.
+Nenhuma porta local disponível.
+Falha ao iniciar llama-server.exe.
+Resposta do servidor de tradução HTTP
+Confira o mecanismo e o contexto.
+O mecanismo não responde.

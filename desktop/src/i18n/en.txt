@@ -1,0 +1,248 @@
+Detect language
+Swap languages
+Russian
+Paste
+Clear
+Copy
+Save
+PDF as…
+Batch files
+Enter text
+More
+Open file
+Translate
+Previous
+Next
+English
+Japanese
+Chinese · Simplified
+Chinese · Traditional
+Korean
+Arabic
+Vietnamese
+Hebrew
+Indonesian
+Spanish
+Italian
+German
+Polish
+Portuguese
+Thai
+Turkish
+Ukrainian
+French
+Hindi
+Translator
+Could not load the Windows text editor.
+Cancel
+Text
+Files
+Edit text
+pages
+page
+pages
+Enter text or open a file
+Your translation will appear here
+Change file
+Open another file
+Or drop a PDF, CBZ, ZIP or image here
+Open folder
+Original
+Translation
+Enter a language name or code, such as Portuguese or pt-BR.
+Other language
+Could not open the dialog.
+Could not open the menu.
+Glossary…
+Proofread
+PDF font
+Comic
+Comic bold
+Regular
+PDF text size
+100% · Auto
+Save text as…
+Save PDF as…
+Update PDF without retranslating
+Translate again
+Keyboard shortcuts
+Could not load the menu.
+Only folders and PDF files can be opened.
+Could not open the language list.
+Other language…
+Could not load the language list.
+Use a .pdf extension for a PDF with translated speech bubbles.
+Translated speech bubbles (*.pdf)
+UTF-8 text (*.txt)
+Text-only PDF (*.pdf)
+All supported files
+Text (*.txt, *.md)
+Archives (*.cbz, *.zip)
+Images
+OCR text (*.json)
+All files
+Save PDF with translated speech bubbles
+Save translation
+Open original
+Batch processing
+Choose a folder for the finished PDFs
+Choose a folder of images
+Choose a folder on disk.
+PDF document (*.pdf)
+Books and archives
+Text and OCR
+Save combined PDF
+Add files
+Too many files. Add them in smaller groups.
+Use a file name ending in .pdf.
+Add files or drop them here.
+Click Start to choose an output folder.
+Use Up and Down to change the page order in the PDF.
+Choose a different name to keep the original.
+Could not open the batch dialog.
+You have unsaved translation edits. Discard them and continue?
+No text found.
+Saving PDF…
+Files are processed on this computer
+Translate and save PDF
+Save PDF
+Update PDF
+Open PDF
+characters
+character
+characters
+Output folder
+Previous PDF
+PDF saved
+Opening file…
+Saving translation…
+Preparing speech bubbles…
+Preparing files…
+Starting the translation engine…
+The operation failed.
+Cancelled
+No text found. Check the source language
+Ready to translate
+Translation saved
+Text ready. PDF could not be saved
+PDF saved · Notes
+Operation failed
+The original or language has changed. Use the current translation from the right panel?
+The original or language has changed. Use the current translation?
+Click Update PDF to create a new copy
+Translation needs updating
+Stopping…
+One line per speech bubble
+Unsaved edits
+File opened
+Languages swapped
+Proofread the translation in a second pass
+Fast single-pass translation
+Glossary is empty
+Glossary enabled for translation
+Page translation copied
+Clipboard unavailable
+Start…
+For scans, choose the source language first. The translation engine receives text only.
+Translation edited
+Starting the translation engine…
+Could not find an available file name.
+Operation cancelled.
+Could not determine the source file name.
+Could not create the PDF.
+Could not determine the PDF folder.
+Add files to the list.
+Choose a name different from the source files.
+Choose an output folder.
+Opening
+Stopped
+Done
+Translation report
+Damaged UTF-16 file.
+Save as UTF-8 or UTF-16 with a BOM.
+No readable text in the file.
+Choose PDF to translate inside speech bubbles.
+A page layout and translation are required.
+No translation to save.
+Choose TXT, MD or PDF.
+This format requires the project folder with the manga_translator module.
+The document reader closed.
+The document reader is not responding. Check Python and requirements-manga.txt.
+Translation cancelled.
+Start the translation service or add models/translation.gguf.
+Could not load the translation engine. See logs/manga-translator.log.
+The translation engine took longer than three minutes to start.
+The translation engine is not loaded yet.
+Translation engine unavailable. Try translating again.
+Lost connection to the translation engine.
+Invalid response from the translation engine.
+The translation engine did not return text.
+Enter a language name or code, such as pt-BR
+Select
+Cancel
+Glossary
+Names and terms for this session, one pair per line.
+Example · 東京 = Tokyo
+Apply
+Choose a task
+Translate each file or folder into a separate PDF
+Translate the images and combine them into one PDF
+Combine images into one PDF without translating
+Add files…
+Add folder…
+Up
+Down
+Remove
+Interface language
+System language
+Could not save the interface language.
+Notes
+Invalid path.
+Output unavailable.
+Could not open the output. Windows error
+Could not select the file. Windows error
+Replace file
+Could not read the folder.
+This folder contains no images.
+Windows file dialog error
+Pages
+Queued
+Pages
+File unavailable or unsupported.
+Only images can be combined into a PDF. Remove this file from the list.
+Reading pages
+Laying out PDF
+The PDF will be saved next to the original
+Text translated. Could not save the PDF.
+The text is in the editor. Click Save PDF to try again.
+Done in
+s
+translation
+in speech bubbles
+Batch files and combine images
+Primary action
+Save as…
+Illustrated PDF
+Cancel operation
+For illustrated PDFs, keep one line per speech bubble.
+Leave a line blank to keep the original text in that bubble.
+Could not save the PDF in
+Reading
+Layout
+Building PDF
+Error
+Report
+PDFs saved
+Errors
+Files with notes
+Report saved in
+Could not save the report.
+Could not read the file.
+Could not save the file.
+Could not start Python. Check MANGA_PYTHON.
+Could not start the document reader.
+Could not select a local port.
+Could not start llama-server.exe.
+Translation server returned HTTP
+Check the translation engine and context.
+No response from the translation engine.

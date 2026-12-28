@@ -1,0 +1,248 @@
+Détecter la langue
+Inverser les langues
+Russe
+Coller
+Effacer
+Copier
+Enregistrer
+PDF sous…
+Plusieurs fichiers
+Saisir du texte
+Plus
+Ouvrir un fichier
+Traduire
+Précédent
+Suivant
+Anglais
+Japonais
+Chinois simplifié
+Chinois traditionnel
+Coréen
+Arabe
+Vietnamien
+Hébreu
+Indonésien
+Espagnol
+Italien
+Allemand
+Polonais
+Portugais
+Thaï
+Turc
+Ukrainien
+Français
+Hindi
+Traducteur
+Impossible de charger l’éditeur de texte de Windows.
+Annuler
+Texte
+Aux fichiers
+Modifier le texte
+pages
+page
+pages
+Saisissez du texte ou ouvrez un fichier
+La traduction s’affichera ici
+Autre fichier
+Ouvrir un autre fichier
+Ou déposez ici un PDF, un CBZ, un ZIP ou une image
+Ouvrir le dossier
+Original
+Traduction
+Indiquez une langue, par exemple « Portugais » ou pt-BR.
+Autre langue
+Impossible d’ouvrir la boîte de dialogue.
+Impossible d’ouvrir le menu.
+Glossaire…
+Relecture
+Police du PDF
+BD
+BD gras
+Standard
+Taille du texte du PDF
+100 % · Auto
+Enregistrer le texte sous…
+Enregistrer le PDF sous…
+Mettre à jour le PDF sans traduire
+Retraduire
+Raccourcis clavier
+Impossible de charger les options du menu.
+Vous pouvez ouvrir uniquement un dossier ou un PDF.
+Impossible d’ouvrir la liste des langues.
+Autre langue…
+Impossible de charger la liste des langues.
+Pour traduire les bulles, choisissez un nom de fichier se terminant par .pdf.
+PDF avec bulles traduites (*.pdf)
+Texte UTF-8 (*.txt)
+PDF texte (*.pdf)
+Tous les fichiers pris en charge
+Texte (*.txt, *.md)
+Archives (*.cbz, *.zip)
+Images
+Texte OCR (*.json)
+Tous les fichiers
+Enregistrer le PDF avec les bulles traduites
+Enregistrer la traduction
+Ouvrir l’original
+Traitement par lots
+Choisir le dossier de destination des PDF
+Choisir le dossier d’images
+Choisissez un dossier sur le disque.
+Document PDF (*.pdf)
+Livres et archives
+Texte et OCR
+Enregistrer le PDF fusionné
+Ajouter des fichiers
+Trop de fichiers. Ajoutez-les en plusieurs fois.
+Saisissez un nom de fichier se terminant par .pdf.
+Ajoutez des fichiers ou déposez-les dans cette fenêtre.
+Cliquez sur « Démarrer », puis choisissez le dossier de destination des PDF.
+Utilisez « Monter » et « Descendre » pour modifier l’ordre des pages du PDF.
+Choisissez un autre nom pour conserver l’original.
+Impossible d’ouvrir la fenêtre de traitement par lots.
+La traduction contient des modifications non enregistrées. Les abandonner et continuer ?
+Aucun texte trouvé.
+Enregistrement du PDF…
+Les fichiers sont traités sur cet ordinateur
+Traduire et enregistrer le PDF
+Enregistrer le PDF
+Mettre à jour le PDF
+Ouvrir le PDF
+caractères
+caractère
+caractères
+Dossier de destination
+Version précédente du PDF
+PDF enregistré
+Ouverture du fichier…
+Enregistrement de la traduction…
+Préparation du PDF avec bulles…
+Préparation des fichiers…
+Préparation du moteur de traduction local…
+Échec de l’opération.
+Opération annulée
+Aucun texte trouvé. Vérifiez la langue source
+Prêt à traduire
+Traduction enregistrée
+Texte prêt. PDF non enregistré
+PDF enregistré · Remarques
+Échec de l’opération
+L’original ou la langue a changé. Insérer la traduction actuelle du champ de droite ?
+L’original ou la langue a changé. Utiliser la traduction actuelle ?
+Cliquez sur « Mettre à jour le PDF » pour créer une copie
+Traduction à mettre à jour
+Arrêt en cours…
+Une réplique par ligne
+Modifications non enregistrées
+Fichier ouvert
+Langues inversées
+Deuxième passe pour vérifier la traduction
+Traduction rapide en une seule passe
+Le glossaire est vide
+Le glossaire sera pris en compte lors de la traduction
+Traduction de la page copiée
+Presse-papiers indisponible
+Démarrer…
+Pour les scans, choisissez d’abord la langue source. Le moteur de traduction reçoit uniquement le texte.
+Traduction modifiée
+Préparation du moteur de traduction…
+Aucun nom de fichier disponible.
+Opération annulée.
+Impossible de déterminer le nom du fichier source.
+Impossible de créer le PDF.
+Impossible de déterminer le dossier de destination du PDF.
+Ajoutez des fichiers à la liste.
+Choisissez un nom différent de ceux des fichiers source.
+Choisissez un dossier de destination.
+Ouverture
+Arrêté
+Terminé
+Rapport de traduction
+Fichier UTF-16 endommagé.
+Enregistrez le texte en UTF-8 ou en UTF-16 avec BOM.
+Le fichier ne contient aucun texte lisible.
+Pour traduire les bulles, choisissez un fichier PDF.
+La mise en page et la traduction sont nécessaires pour enregistrer le document.
+Aucune traduction à enregistrer.
+Choisissez le format TXT, MD ou PDF.
+Ce format nécessite le dossier du projet contenant le module manga_translator.
+Le lecteur de documents s’est arrêté.
+Le traitement des fichiers ne répond pas. Vérifiez Python et requirements-manga.txt.
+Traduction annulée.
+Lancez le service de traduction ou ajoutez models/translation.gguf.
+Impossible de charger le moteur de traduction. Consultez logs/manga-translator.log.
+Le moteur de traduction n’a pas pu être chargé en trois minutes.
+Le moteur de traduction n’est pas encore chargé.
+Le moteur de traduction n’est plus disponible. Relancez la traduction.
+La connexion au moteur de traduction a été interrompue.
+Réponse incorrecte du moteur de traduction local.
+Le moteur de traduction local n’a renvoyé aucun texte.
+Saisissez le nom ou le code de la langue, par exemple pt-BR
+Choisir
+Annuler
+Glossaire
+Noms et termes de cette session, une paire par ligne.
+Par exemple, アキラ = Akira
+Appliquer
+Action à effectuer
+Traduire chaque fichier ou dossier dans un PDF distinct
+Traduire les images et les réunir dans un seul PDF
+Réunir les images dans un seul PDF sans les traduire
+Ajouter des fichiers…
+Ajouter un dossier…
+Monter
+Descendre
+Retirer
+Langue de l’interface
+Langue du système
+Impossible d’enregistrer la langue de l’interface.
+Remarques
+Chemin incorrect.
+Résultat indisponible.
+Impossible d’ouvrir le résultat. Code d’erreur Windows
+Impossible de sélectionner le fichier. Code d’erreur Windows
+Remplacer le fichier
+Impossible de lire le dossier.
+Le dossier ne contient aucune image.
+Erreur du sélecteur de fichiers Windows
+Pages
+En attente
+Nombre de pages
+Le fichier est indisponible ou son format n’est pas pris en charge.
+Seules les images peuvent être réunies dans un PDF. Retirez ce fichier de la liste.
+Lecture des pages
+Mise en page du PDF
+Le nouveau PDF sera enregistré dans le même dossier que l’original
+Texte traduit. Impossible d’enregistrer le PDF.
+Le texte est disponible dans l’éditeur. Choisissez « Enregistrer le PDF » pour réessayer.
+Terminé en
+s
+traduction
+dans les bulles
+Fichiers multiples et assemblage de PDF
+Action principale
+Enregistrer sous…
+PDF illustré
+Annuler l’opération
+Pour un PDF illustré, gardez une seule réplique par ligne.
+Une ligne vide conserve la réplique d’origine.
+Impossible d’enregistrer le PDF dans le dossier
+Lecture
+Mise en page
+Création du PDF
+Erreur
+Rapport
+PDF enregistrés
+Erreurs
+Fichiers avec remarques
+Rapport enregistré dans
+Impossible d’enregistrer le rapport.
+Impossible de lire le fichier.
+Impossible d’enregistrer le fichier.
+Impossible de démarrer Python. Vérifiez MANGA_PYTHON.
+Impossible de lancer le traitement des fichiers.
+Aucun port local disponible.
+Impossible de démarrer llama-server.exe.
+Code HTTP du serveur de traduction
+Vérifiez le moteur de traduction et le contexte.
+Le moteur de traduction ne répond pas.

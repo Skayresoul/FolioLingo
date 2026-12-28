@@ -1,0 +1,248 @@
+Sprache erkennen
+Sprachen tauschen
+Russisch
+Einfügen
+Leeren
+Kopieren
+Speichern
+PDF als…
+Mehrere Dateien
+Text eingeben
+Mehr
+Datei öffnen
+Übersetzen
+Zurück
+Weiter
+Englisch
+Japanisch
+Chinesisch (vereinfacht)
+Chinesisch (traditionell)
+Koreanisch
+Arabisch
+Vietnamesisch
+Hebräisch
+Indonesisch
+Spanisch
+Italienisch
+Deutsch
+Polnisch
+Portugiesisch
+Thailändisch
+Türkisch
+Ukrainisch
+Französisch
+Hindi
+Übersetzer
+Der Windows-Texteditor konnte nicht geladen werden.
+Abbrechen
+Text
+Zu den Dateien
+Text bearbeiten
+Seiten
+Seite
+Seiten
+Text eingeben oder Datei öffnen
+Hier erscheint die Übersetzung
+Andere Datei
+Andere Datei öffnen
+Oder PDF, CBZ, ZIP oder Bild hier ablegen
+Ordner öffnen
+Original
+Übersetzung
+Geben Sie eine Sprache ein, z. B. Portugiesisch oder pt-BR.
+Andere Sprache
+Der Dialog konnte nicht geöffnet werden.
+Das Menü konnte nicht geöffnet werden.
+Glossar…
+Korrekturlesen
+PDF-Schriftart
+Comic
+Comic fett
+Standard
+PDF-Schriftgröße
+100 % · Auto
+Text speichern unter…
+PDF speichern unter…
+PDF ohne Übersetzung aktualisieren
+Erneut übersetzen
+Tastenkürzel
+Die Menüeinträge konnten nicht geladen werden.
+Sie können nur Ordner oder PDF-Dokumente öffnen.
+Die Sprachliste konnte nicht geöffnet werden.
+Andere Sprache…
+Die Sprachliste konnte nicht geladen werden.
+Für übersetzte Sprechblasen muss der Dateiname auf .pdf enden.
+PDF mit übersetzten Sprechblasen (*.pdf)
+UTF-8-Text (*.txt)
+Text-PDF (*.pdf)
+Alle unterstützten Dateien
+Text (*.txt, *.md)
+Archive (*.cbz, *.zip)
+Bilder
+OCR-Text (*.json)
+Alle Dateien
+PDF mit übersetzten Sprechblasen speichern
+Übersetzung speichern
+Original öffnen
+Stapelverarbeitung
+Zielordner für die PDFs wählen
+Bilderordner wählen
+Wählen Sie einen Ordner auf dem Laufwerk.
+PDF-Dokument (*.pdf)
+Bücher und Archive
+Text und OCR
+Zusammengefügte PDF speichern
+Dateien hinzufügen
+Zu viele Dateien. Fügen Sie sie in kleineren Gruppen hinzu.
+Geben Sie einen Dateinamen mit der Endung .pdf ein.
+Dateien hinzufügen oder in dieses Fenster ziehen.
+Klicken Sie auf „Starten“ und wählen Sie den Zielordner für die PDFs.
+Mit „Nach oben“ und „Nach unten“ ändern Sie die Seitenfolge im PDF.
+Wählen Sie einen anderen Namen, um das Original zu behalten.
+Das Fenster für die Stapelverarbeitung konnte nicht geöffnet werden.
+Die Übersetzung enthält ungespeicherte Änderungen. Verwerfen und fortfahren?
+Kein Text gefunden.
+PDF wird gespeichert…
+Dateien werden auf diesem Computer verarbeitet
+Übersetzen und PDF speichern
+PDF speichern
+PDF aktualisieren
+PDF öffnen
+Zeichen
+Zeichen
+Zeichen
+Zielordner
+Vorherige PDF-Version
+PDF gespeichert
+Datei wird geöffnet…
+Übersetzung wird gespeichert…
+PDF mit Sprechblasen wird vorbereitet…
+Dateien werden vorbereitet…
+Lokale Übersetzungsengine wird vorbereitet…
+Der Vorgang ist fehlgeschlagen.
+Vorgang abgebrochen
+Kein Text gefunden. Prüfen Sie die Ausgangssprache
+Bereit zum Übersetzen
+Übersetzung gespeichert
+Text fertig. PDF nicht gespeichert
+PDF gespeichert · Hinweise
+Vorgang fehlgeschlagen
+Original oder Sprache geändert. Aktuelle Übersetzung aus dem rechten Feld einfügen?
+Original oder Sprache geändert. Aktuelle Übersetzung verwenden?
+Mit „PDF aktualisieren“ erstellen Sie eine neue Kopie
+Übersetzung muss aktualisiert werden
+Wird angehalten…
+Eine Sprechblase pro Zeile
+Ungespeicherte Änderungen
+Datei geöffnet
+Sprachen getauscht
+Zweiter Durchgang zur Prüfung der Übersetzung
+Schnellübersetzung in einem Durchgang
+Glossar ist leer
+Das Glossar wird bei der Übersetzung berücksichtigt
+Seitenübersetzung kopiert
+Zwischenablage nicht verfügbar
+Starten…
+Wählen Sie bei Scans zuerst die Ausgangssprache. Die Übersetzungsengine erhält nur Text.
+Übersetzung bearbeitet
+Übersetzungsengine wird vorbereitet…
+Kein freier Dateiname gefunden.
+Vorgang abgebrochen.
+Der Name der Quelldatei konnte nicht ermittelt werden.
+Das PDF konnte nicht erstellt werden.
+Der PDF-Zielordner konnte nicht ermittelt werden.
+Fügen Sie der Liste Dateien hinzu.
+Wählen Sie einen anderen Namen als den der Quelldateien.
+Wählen Sie einen Zielordner.
+Öffnen
+Angehalten
+Fertig
+Übersetzungsbericht
+Beschädigte UTF-16-Datei.
+Speichern Sie den Text als UTF-8 oder UTF-16 mit BOM.
+Die Datei enthält keinen lesbaren Text.
+Wählen Sie für die Übersetzung in Sprechblasen eine PDF-Datei.
+Zum Speichern werden Seitenlayout und Übersetzung benötigt.
+Keine Übersetzung zum Speichern vorhanden.
+Wählen Sie TXT, MD oder PDF.
+Für dieses Format ist der Projektordner mit dem Modul manga_translator erforderlich.
+Das Programm zum Lesen der Dokumente wurde beendet.
+Die Dateiverarbeitung reagiert nicht. Prüfen Sie Python und requirements-manga.txt.
+Übersetzung abgebrochen.
+Übersetzungsdienst starten oder models/translation.gguf hinzufügen.
+Die Übersetzungsengine konnte nicht geladen werden. Siehe logs/manga-translator.log.
+Die Übersetzungsengine wurde nicht innerhalb von drei Minuten geladen.
+Die Übersetzungsengine ist noch nicht geladen.
+Die Übersetzungsengine ist nicht mehr verfügbar. Starten Sie die Übersetzung erneut.
+Die Verbindung zur Übersetzungsengine wurde unterbrochen.
+Ungültige Antwort der lokalen Übersetzungsengine.
+Die lokale Übersetzungsengine hat keinen Text zurückgegeben.
+Sprachname oder Code eingeben, z. B. pt-BR
+Auswählen
+Abbrechen
+Glossar
+Namen und Begriffe für diese Sitzung, ein Paar pro Zeile.
+Beispiel: アキラ = Akira
+Übernehmen
+Aktion auswählen
+Jede Datei oder jeden Ordner in ein eigenes PDF übersetzen
+Bilder übersetzen und in einem PDF zusammenführen
+Bilder ohne Übersetzung in einem PDF zusammenführen
+Dateien hinzufügen…
+Ordner hinzufügen…
+Nach oben
+Nach unten
+Entfernen
+Anzeigesprache
+Systemsprache
+Die Anzeigesprache konnte nicht gespeichert werden.
+Hinweise
+Ungültiger Pfad.
+Das Ergebnis ist nicht verfügbar.
+Ergebnis konnte nicht geöffnet werden. Windows-Fehlercode
+Datei konnte nicht ausgewählt werden. Windows-Fehlercode
+Datei ersetzen
+Der Ordner konnte nicht gelesen werden.
+Der Ordner enthält keine Bilder.
+Fehler im Windows-Dateidialog
+Seiten
+In der Warteschlange
+Seitenzahl
+Die Datei ist nicht verfügbar oder das Format wird nicht unterstützt.
+Nur Bilder lassen sich in einem PDF zusammenführen. Entfernen Sie diese Datei aus der Liste.
+Seiten werden gelesen
+PDF-Layout
+Das neue PDF wird im selben Ordner wie das Original gespeichert
+Text übersetzt. Das PDF konnte nicht gespeichert werden.
+Der Text ist im Editor verfügbar. Wählen Sie erneut „PDF speichern“.
+Fertig in
+s
+Übersetzung
+in Sprechblasen
+Mehrere Dateien und PDF-Erstellung
+Hauptaktion
+Speichern unter…
+PDF mit Bildern
+Vorgang abbrechen
+Bei PDFs mit Bildern muss jede Sprechblase in einer eigenen Zeile stehen.
+Bei einer leeren Zeile bleibt der Originaltext der Sprechblase erhalten.
+PDF konnte in diesem Ordner nicht gespeichert werden
+Lesen
+Layout
+PDF-Erstellung
+Fehler
+Bericht
+Gespeicherte PDFs
+Fehler
+Dateien mit Hinweisen
+Bericht gespeichert unter
+Der Bericht konnte nicht gespeichert werden.
+Die Datei konnte nicht gelesen werden.
+Die Datei konnte nicht gespeichert werden.
+Python konnte nicht gestartet werden. Prüfen Sie MANGA_PYTHON.
+Die Dateiverarbeitung konnte nicht gestartet werden.
+Kein freier lokaler Port verfügbar.
+llama-server.exe konnte nicht gestartet werden.
+HTTP-Status des Übersetzungsservers
+Prüfen Sie die Übersetzungsengine und den Kontext.
+Die Übersetzungsengine antwortet nicht.

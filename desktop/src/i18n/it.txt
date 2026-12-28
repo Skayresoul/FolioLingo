@@ -1,0 +1,248 @@
+Rileva lingua
+Inverti lingue
+Russo
+Incolla
+Cancella
+Copia
+Salva
+PDF come…
+Più file
+Scrivi testo
+Altro
+Apri file
+Traduci
+Indietro
+Avanti
+Inglese
+Giapponese
+Cinese semplificato
+Cinese tradizionale
+Coreano
+Arabo
+Vietnamita
+Ebraico
+Indonesiano
+Spagnolo
+Italiano
+Tedesco
+Polacco
+Portoghese
+Thailandese
+Turco
+Ucraino
+Francese
+Hindi
+Traduttore
+Impossibile caricare l'editor di Windows.
+Annulla
+Testo
+File
+Modifica testo
+pagine
+pagina
+pagine
+Scrivi del testo o apri un file
+La traduzione apparirà qui
+Altro file
+Apri un altro file
+O trascina qui un PDF, CBZ, ZIP o un'immagine
+Apri cartella
+Originale
+Traduzione
+Indica la lingua, ad esempio portoghese o pt-BR.
+Altra lingua
+Impossibile aprire la finestra.
+Impossibile aprire il menu.
+Glossario…
+Revisione
+Carattere PDF
+Fumetto
+Fumetto grassetto
+Normale
+Dimensione testo PDF
+100% · Auto
+Salva testo come…
+Salva PDF come…
+Aggiorna PDF senza tradurre
+Traduci di nuovo
+Scorciatoie da tastiera
+Impossibile caricare il menu.
+Puoi aprire solo cartelle o PDF.
+Impossibile aprire l'elenco delle lingue.
+Altra lingua…
+Impossibile caricare le lingue.
+Usa l'estensione .pdf per i dialoghi nei fumetti.
+PDF con dialoghi tradotti (*.pdf)
+Testo UTF-8 (*.txt)
+PDF di testo (*.pdf)
+Tutti i formati supportati
+Testo (*.txt, *.md)
+Archivi (*.cbz, *.zip)
+Immagini
+Testo OCR (*.json)
+Tutti i file
+Salva PDF con dialoghi tradotti
+Salva traduzione
+Apri originale
+Elaborazione in serie
+Scegli una cartella per i PDF
+Scegli la cartella delle immagini
+Scegli una cartella sul disco.
+Documento PDF (*.pdf)
+Libri e archivi
+Testo e OCR
+Salva PDF unico
+Aggiungi file
+Troppi file. Aggiungili in più gruppi.
+Usa l'estensione .pdf.
+Aggiungi file o trascinali qui.
+Premi «Avvia» e scegli una cartella per i PDF.
+Cambia l'ordine con «Su» e «Giù».
+Scegli un altro nome per conservare l'originale.
+Impossibile aprire la finestra di elaborazione.
+Ci sono modifiche non salvate. Scartarle e continuare?
+Nessun testo trovato.
+Salvataggio PDF…
+I file vengono elaborati su questo computer
+Traduci e salva PDF
+Salva PDF
+Aggiorna PDF
+Apri PDF
+caratteri
+carattere
+caratteri
+Cartella di destinazione
+PDF precedente
+PDF salvato
+Apertura file…
+Salvataggio traduzione…
+Preparazione PDF con fumetti…
+Preparazione file…
+Avvio del motore locale…
+Operazione non riuscita.
+Operazione annullata
+Nessun testo. Verifica la lingua di partenza
+Pronto per tradurre
+Traduzione salvata
+Testo pronto. PDF non salvato
+PDF salvato · Avvisi
+Operazione non riuscita
+Originale o lingua cambiati. Inserire la traduzione a destra?
+Originale o lingua cambiati. Usare la traduzione attuale?
+Premi «Aggiorna PDF» per una copia
+Aggiorna la traduzione
+Arresto…
+Una riga per battuta
+Modifiche non salvate
+File aperto
+Lingue invertite
+Secondo passaggio di revisione
+Traduzione rapida in un passaggio
+Glossario vuoto
+Il glossario verrà usato
+Traduzione della pagina copiata
+Appunti non disponibili
+Avvia…
+Per le scansioni scegli la lingua di partenza. Si traduce solo il testo.
+Traduzione modificata
+Avvio del motore…
+Nessun nome disponibile.
+Operazione annullata.
+Nome del file di origine sconosciuto.
+Impossibile creare il PDF.
+Cartella del PDF non trovata.
+Aggiungi file all'elenco.
+Scegli un nome diverso dai file di origine.
+Scegli la cartella di destinazione.
+Apertura
+Interrotto
+Fatto
+Rapporto di traduzione
+File UTF-16 danneggiato.
+Salva il testo in UTF-8 o UTF-16 con BOM.
+Nessun testo leggibile nel file.
+Scegli un PDF per tradurre i fumetti.
+Servono impaginazione e traduzione.
+Nessuna traduzione da salvare.
+Scegli TXT, MD o PDF.
+Serve la cartella del progetto con manga_translator.
+Il lettore di documenti si è chiuso.
+Il lettore non risponde. Controlla Python e requirements-manga.txt.
+Traduzione annullata.
+Avvia il servizio di traduzione o aggiungi models/translation.gguf.
+Avvio fallito. Vedi logs/manga-translator.log.
+Avvio del motore oltre i tre minuti.
+Il motore non è ancora pronto.
+Motore non disponibile. Riprova a tradurre.
+Connessione al motore interrotta.
+Risposta locale non valida.
+Nessun testo dal motore.
+Inserisci lingua o codice, ad esempio pt-BR
+Seleziona
+Annulla
+Glossario
+Nomi e termini per la sessione, una coppia per riga.
+Ad esempio, Tokyo = Tokio
+Applica
+Operazione
+Traduci ogni file o cartella in un PDF separato
+Traduci le immagini in un unico PDF
+Unisci le immagini in un PDF senza tradurre
+Aggiungi file…
+Aggiungi cartella…
+Su
+Giù
+Rimuovi
+Lingua dell'interfaccia
+Lingua di sistema
+Impossibile salvare la lingua.
+Avvisi
+Percorso non valido.
+Risultato non disponibile.
+Impossibile aprire il risultato. Errore Windows
+Impossibile selezionare il file. Errore Windows
+Sostituisci file
+Impossibile leggere la cartella.
+Nessuna immagine nella cartella.
+Errore nella selezione file di Windows
+Pagine
+In coda
+Pagine
+File non disponibile o formato non supportato.
+Puoi unire solo immagini. Rimuovi questo file dall'elenco.
+Lettura pagine
+Impaginazione PDF
+Il nuovo PDF sarà salvato accanto all'originale
+Testo tradotto. Impossibile salvare il PDF.
+Il testo è nell'editor. Premi «Salva PDF» per riprovare.
+Fatto in
+s
+traduzione
+nei fumetti
+Più file e creazione PDF
+Azione principale
+Salva come…
+PDF illustrato
+Annulla operazione
+Nei PDF illustrati usa una riga per battuta.
+Una riga vuota conserva la battuta originale.
+Impossibile salvare il PDF in
+Lettura
+Impaginazione
+Creazione PDF
+Errore
+Rapporto
+PDF salvati
+Errori
+File con avvisi
+Rapporto salvato in
+Impossibile salvare il rapporto.
+Impossibile leggere il file.
+Impossibile salvare il file.
+Impossibile avviare Python. Controlla MANGA_PYTHON.
+Impossibile avviare il lettore.
+Nessuna porta locale disponibile.
+Errore di avvio di llama-server.exe.
+Risposta del server di traduzione HTTP
+Verifica il motore e il contesto.
+Il motore non risponde.
