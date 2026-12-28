@@ -12,7 +12,16 @@ Read manga, edit dialogue and export a new PDF with the translation inside the s
   <a href="https://github.com/Skayresoul/FolioLingo/issues">Report a problem</a>
 </p>
 
-![A Japanese comic panel and the same artwork with English lettering](assets/demo.png)
+## Demo
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/Skayresoul/FolioLingo/main/assets/demo.png">
+  <img src="https://raw.githubusercontent.com/Skayresoul/FolioLingo/main/assets/foliolingo-demo.gif" width="896" alt="A cat rushes to catch a train. The Japanese line becomes “Oh no, we only have three minutes left!” in the same speech bubble.">
+</picture>
+
+**Download the 10-second demo** · [Japanese → English](https://github.com/Skayresoul/FolioLingo/raw/refs/heads/main/assets/FolioLingo-JA-EN.mp4) · [Japanese → Russian](https://github.com/Skayresoul/FolioLingo/raw/refs/heads/main/assets/FolioLingo-JA-RU.mp4) · [Still comparison](assets/demo.png)
+
+The clip compares the original and exported PDFs. Actual translation time depends on your hardware.
 
 ## Get started
 
