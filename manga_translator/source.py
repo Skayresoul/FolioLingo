@@ -53,14 +53,11 @@ def _extract(book, number: int, direction: str, ocr_language: str, notice) -> st
     if ocr_language == "off":
         return ""
 
-    from .detect import detect_lines
+    from .detect import detect_lines, recognize_or_keep
 
     with book.page(number) as image:
         lines = detect_lines(image)
-        if ocr_language:
-            from .tesseract import recognize_lines
-
-            lines = recognize_lines(image, lines, ocr_language)
+        lines = recognize_or_keep(image, lines, ocr_language, number, notice)
     if notice:
         low = sum(not line["text"].strip() or line["confidence"] < 0.60 for line in lines)
         if low:

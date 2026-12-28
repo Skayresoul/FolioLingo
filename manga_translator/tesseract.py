@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import dataclass
+from importlib.util import find_spec
 import io
 import os
 from pathlib import Path
@@ -11,7 +13,8 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageOps, ImageStat
 
-from .detect import _join_text, _vertical
+from .detect import MissingLanguage, _join_text, _vertical
+from . import ocr_packs
 
 _PROJECT_DATA = Path(__file__).resolve().parents[1] / "models" / "tessdata"
 _BATCH = 24
@@ -19,8 +22,19 @@ _EAST = {"jpn", "chi_sim", "chi_tra"}
 _KANA = re.compile(r"[\u3041-\u3096\u30a1-\u30fa]")
 _HAN = re.compile(r"[\u3400-\u9fff]")
 
-def _command() -> list[str]:
+@dataclass(frozen=True)
+class _Bundled:
+    path: Path
+    languages: list[str]
+
+
+def _command() -> list[str] | _Bundled:
     explicit = os.environ.get("TESSERACT_CMD")
+    prefix = os.environ.get("TESSDATA_PREFIX")
+    if not explicit and not prefix and find_spec("tesserocr") is not None:
+        available = ocr_packs.available(_PROJECT_DATA)
+        if available:
+            return _Bundled(_PROJECT_DATA, available)
     exe = shutil.which(explicit or "tesseract")
     if explicit and not exe:
         raise RuntimeError("Исполняемый файл TESSERACT_CMD не найден.")
@@ -34,7 +48,7 @@ def _command() -> list[str]:
     if not exe:
         return []
     cmd = [exe]
-    if not os.environ.get("TESSDATA_PREFIX") and any(_PROJECT_DATA.glob("*.traineddata")):
+    if not prefix and any(_PROJECT_DATA.glob("*.traineddata")):
         cmd.extend(["--tessdata-dir", str(_PROJECT_DATA)])
     return cmd
 
@@ -55,12 +69,43 @@ def _run(args: list[str], data: bytes = b"") -> str:
         raise RuntimeError(f"Ошибка Tesseract ({result.returncode}): {error[:400]}")
     return result.stdout.decode("utf-8", "replace")
 
-def _packs(cmd: list[str]) -> list[str]:
+def _packs(cmd: list[str] | _Bundled) -> list[str]:
+    if isinstance(cmd, _Bundled):
+        return sorted(cmd.languages)
     if not cmd:
         return []
     output = _run([*cmd, "--list-langs"])
-    return sorted({s for s in output.splitlines()
-                   if s not in ("osd", "equ") and re.fullmatch(r"[\w-]+(?:/[\w-]+)?", s)})
+    packs = {s for s in output.splitlines()
+             if s not in ("osd", "equ") and re.fullmatch(r"[\w-]+(?:/[\w-]+)?", s)}
+    if "--tessdata-dir" in cmd and not os.environ.get("TESSERACT_CMD"):
+        packs = packs.difference(ocr_packs.PACKS) | set(ocr_packs.available(_PROJECT_DATA))
+    return sorted(packs)
+
+
+def _recognize_tiles(cmd, tiles, languages, psm):
+    if isinstance(cmd, _Bundled):
+        try:
+            from tesserocr import PyTessBaseAPI
+
+            # The Python wheels contain the Tesseract library. No executable,
+            # global TESSDATA_PREFIX or temporary image files are needed.
+            with PyTessBaseAPI(path=str(cmd.path), lang="+".join(languages), psm=int(psm)) as api:
+                if not set(languages).issubset(api.GetLoadedLanguages()):
+                    raise RuntimeError("Не все языки OCR загружены.")
+                rows = []
+                for i, tile in enumerate(tiles):
+                    api.SetImage(tile)
+                    api.SetSourceResolution(300)
+                    rows.append(api.GetTSVText(i))
+                return "\n".join(rows)
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            raise RuntimeError("Не удалось запустить встроенный Tesseract.") from exc
+
+    args = [*cmd, "stdin", "stdout", "-l", "+".join(languages),
+            "--psm", psm, "--dpi", "300", "-c", "tessedit_create_tsv=1"]
+    buf = io.BytesIO()
+    tiles[0].save(buf, "TIFF", save_all=True, append_images=tiles[1:])
+    return _run(args, buf.getvalue())
 
 def available_languages() -> list[str]:
 
@@ -112,11 +157,14 @@ def _straighten(tile, quad, x, y):
     return Image.fromarray(cv2.warpPerspective(np.asarray(tile), transform, (width, height),
                                                borderMode=cv2.BORDER_REPLICATE))
 
-def _crop(image, box, *, english=False, quad=None, east=False):
+def _crop(image, box, *, english=False, quad=None, east=False, cyrillic=False):
     x, y, r, b = box
     if not (0 <= x < r <= image.width and 0 <= y < b <= image.height):
         raise ValueError(f"Область OCR за пределами страницы: {box}")
-    if east:
+    if cyrillic and r - x >= b - y:
+        # Detection often misses the isolated marks above Й, Ё and Ї.
+        box = (x, max(0, y - min(12, max(2, round(.13 * (b - y))))), r, b)
+    elif east:
 
         pad = min(4, max(1, round(.05 * min(r - x, b - y))))
         box = (max(0, x - pad), max(0, y - pad), min(image.width, r + pad), min(image.height, b + pad))
@@ -226,10 +274,11 @@ def recognize_lines(image: Image.Image, lines: list[dict], language: str, *,
     packs = _packs(cmd)
     names = [s.strip() for s in language.split("+")]
     if not all(names) or any(s not in packs for s in names):
-        raise ValueError(f"Нет языка OCR «{language}». Доступны: {', '.join(packs) or 'нет'}.")
+        raise MissingLanguage(f"Нет языка OCR «{language}». Доступны: {', '.join(packs) or 'нет'}.")
 
     output = [dict(line) for line in lines]
     east = set(names) <= _EAST
+    cyrillic = bool({"rus", "ukr"}.intersection(names))
     letters = "".join(c for line in lines for c in line["text"] if c.isalpha())
     capitals = len(letters) >= 8 and sum(c.isupper() for c in letters) >= .75 * len(letters)
     orientations = {False: [], True: []}
@@ -243,16 +292,13 @@ def recognize_lines(image: Image.Image, lines: list[dict], language: str, *,
 
             selected = [(line, q) for line, q in selected if not line["text"].strip()]
         psm = "5" if vertical else "7"
-        args = [*cmd, "stdin", "stdout", "-l", "+".join(chosen),
-                "--psm", psm, "--dpi", "300", "-c", "tessedit_create_tsv=1"]
         for start in range(0, len(selected), _BATCH):
             batch = selected[start:start + _BATCH]
             english = names == ["eng"] and not vertical
-            tiles = [_crop(image, line["box"], english=english, quad=quad, east=east)
+            tiles = [_crop(image, line["box"], english=english, quad=quad, east=east,
+                           cyrillic=cyrillic)
                      for line, quad in batch]
-            buf = io.BytesIO()
-            tiles[0].save(buf, "TIFF", save_all=True, append_images=tiles[1:])
-            tsv = _run(args, buf.getvalue())
+            tsv = _recognize_tiles(cmd, tiles, chosen, psm)
             for (line, _), tile, (text, score) in zip(batch, tiles, _parse(tsv, len(batch))):
                 if english:
                     text, score = _english_reading(line, tile, text, score, capitals, refine)

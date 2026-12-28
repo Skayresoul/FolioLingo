@@ -13,6 +13,25 @@ _LOCK = Lock()
 _SIDE = 1792
 _CJK = r"[\u3000-\u30ff\u3400-\u9fff！？]"
 
+
+class MissingLanguage(ValueError):
+    """The requested OCR language pack is unavailable."""
+
+
+def recognize_or_keep(image, lines, language, number, notice):
+    """RapidOCR already supplied a reading for each detected region."""
+    if not lines or language in ("", "rapid"):
+        return lines
+    try:
+        from .tesseract import recognize_lines
+
+        return recognize_lines(image, lines, language)
+    except (MissingLanguage, RuntimeError, ImportError, OSError):
+        if notice:
+            notice(f"Стр. {number} — Tesseract недоступен для выбранного языка. Используется RapidOCR.")
+        return lines
+
+
 def _join_text(words):
 
     text = " ".join(w for w in words if w)

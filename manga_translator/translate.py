@@ -113,7 +113,8 @@ class Translator:
         system = _RULES + (_EDIT if draft is not None else "")
         message = _json(data)
         if self.cache:
-            key = _json([getattr(self.chat, "model", ""), getattr(self.chat, "url", ""), system, message])
+            key = _json([getattr(self.chat, "cache_id", getattr(self.chat, "model", "")),
+                         getattr(self.chat, "url", ""), system, message])
             entry = self.cache / (hashlib.sha256(key.encode()).hexdigest() + ".json")
             if entry.is_file():
                 try:

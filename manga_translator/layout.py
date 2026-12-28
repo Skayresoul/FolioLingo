@@ -126,9 +126,7 @@ def _extract(book: Book, number: int, direction: str, language: str, notice) -> 
             weak_boxes = {tuple(line["box"]) for line in scanned
                           if not line["text"].strip() or line["confidence"] < .25}
             if scanned and language not in ("", "rapid"):
-                from .tesseract import recognize_lines
-
-                scanned = recognize_lines(image, scanned, language)
+                scanned = detect.recognize_or_keep(image, scanned, language, number, notice)
             elif scanned and not language:
                 from .tesseract import refine_capitals, refine_cjk
 
