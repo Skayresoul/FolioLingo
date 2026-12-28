@@ -1,7 +1,5 @@
-
 use crate::i18n::tr;
 use serde_json::{json, Value};
-use std::fs::{self, OpenOptions};
 use std::io;
 use std::net::{Ipv4Addr, TcpListener};
 use std::os::windows::process::CommandExt;
@@ -14,44 +12,7 @@ use std::time::{Duration, Instant};
 use ureq::Agent;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
-const SHARED_PORT: u16 = 8080;
 const MODEL_FILE: &str = "models/translation.gguf";
-
-fn free_vram_mib() -> Option<u32> {
-    let windows = std::env::var_os("SystemRoot")?;
-    let utility = PathBuf::from(windows).join("System32/nvidia-smi.exe");
-    if !utility.is_file() {
-        return None;
-    }
-    let Ok(mut probe) = Command::new(utility)
-        .args(["--query-gpu=memory.free", "--format=csv,noheader,nounits"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-    else {
-        return None;
-    };
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while Instant::now() < deadline {
-        match probe.try_wait() {
-            Ok(Some(status)) if status.success() => {
-                return probe.wait_with_output().ok().and_then(|output| {
-                    String::from_utf8_lossy(&output.stdout)
-                        .lines()
-                        .filter_map(|v| v.trim().parse::<u32>().ok())
-                        .max()
-                });
-            }
-            Ok(Some(_)) => return None,
-            Err(_) => break,
-            Ok(None) => thread::sleep(Duration::from_millis(30)),
-        }
-    }
-    let _ = probe.kill();
-    let _ = probe.wait();
-    None
-}
 
 #[derive(Clone, Default)]
 pub struct StopHandle(Arc<Mutex<Option<(Child, u16)>>>);
@@ -83,6 +44,7 @@ pub struct Server {
     process: StopHandle,
     http: Agent,
     ready: Option<u16>,
+    authorization: String,
 }
 
 impl Drop for Server {
@@ -112,6 +74,7 @@ impl Server {
             process: StopHandle::default(),
             http: Agent::new_with_config(config),
             ready: None,
+            authorization: String::new(),
         }
     }
 
@@ -119,58 +82,63 @@ impl Server {
         self.process.clone()
     }
 
-    fn spawn(&self, port: u16) -> io::Result<Child> {
-        let logs = self.root.join("logs");
-        fs::create_dir_all(&logs)?;
-        let log = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(logs.join("manga-translator.log"))?;
+    fn command(&self, port: u16, key: &str) -> Command {
         let mut command = Command::new(self.root.join("bin/llama/llama-server.exe"));
-        let free = free_vram_mib();
-        let cache = std::env::var("LLAMA_ARG_MOE_CACHE_MIB")
-            .ok()
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(0);
-        if free.is_some_and(|mb| mb < 4096u32.saturating_add(cache)) {
-            command.env("LLAMA_ARG_MOE_CACHE_MIB", "0");
-        }
-        if free.is_some_and(|mb| mb < 4096) {
-            command
-                .env("CUDA_VISIBLE_DEVICES", "-1")
-                .args(["-ngl", "0"]);
-        } else {
-            command.args(["-ngl", "24", "--n-cpu-moe", "99"]);
+        for (name, _) in std::env::vars_os() {
+            if name
+                .as_encoded_bytes()
+                .get(..6)
+                .is_some_and(|s| s.eq_ignore_ascii_case(b"LLAMA_"))
+            {
+                command.env_remove(name);
+            }
         }
         command
+            .env("LLAMA_API_KEY", key)
             .current_dir(&self.root)
             .arg("-m")
             .arg(self.root.join(MODEL_FILE))
             .args(["--alias", "foliolingo", "--host", "127.0.0.1", "--port"])
             .arg(port.to_string())
-            .args(["-c", "12288", "-np", "1"])
-            .args(["-t", "10", "--jinja", "-rea", "off", "-fa", "on"])
-            .args(["-ctk", "q8_0", "-ctv", "q8_0", "-lm", "mmap", "-lzm", "on"])
+            .args(["-c", "8192", "-np", "1", "-ngl", "0"])
+            .args(["--no-webui", "--offline", "--log-disable", "--jinja"])
             .creation_flags(CREATE_NO_WINDOW)
-            .stdin(Stdio::null())
-            .stdout(log.try_clone()?)
-            .stderr(log)
+            .stdin(Stdio::null());
+        command
+    }
+
+    fn spawn(&self, port: u16, key: &str) -> io::Result<Child> {
+        self.command(port, key)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .spawn()
     }
 
-    fn start_private(&self, cancelled: &AtomicBool) -> Result<u16, String> {
+    fn start_private(&mut self, cancelled: &AtomicBool) -> Result<u16, String> {
         let mut slot = self.process.0.lock().unwrap_or_else(|e| e.into_inner());
         check(cancelled)?;
         if !self.root.join(MODEL_FILE).is_file() {
-            return Err(tr("Запустите службу перевода или добавьте models/translation.gguf.").into());
+            return Err(
+                tr("Файл models/translation.gguf отсутствует. Перезапустите FolioLingo.").into(),
+            );
         }
         let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .and_then(|listener| listener.local_addr())
             .map_err(|e| format!("{} {e}", tr("Не удалось выбрать локальный порт.")))?
             .port();
-        let child = self
-            .spawn(port)
+        let mut bytes = [0u8; 32];
+        getrandom::fill(&mut bytes)
             .map_err(|e| format!("{} {e}", tr("Ошибка запуска llama-server.exe.")))?;
+        let key = bytes
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|chunk| format!("{:032x}", u128::from_ne_bytes(*chunk)))
+            .collect::<String>();
+        let child = self
+            .spawn(port, &key)
+            .map_err(|e| format!("{} {e}", tr("Ошибка запуска llama-server.exe.")))?;
+        self.authorization = format!("Bearer {key}");
         *slot = Some((child, port));
         Ok(port)
     }
@@ -179,6 +147,7 @@ impl Server {
         let Ok(mut response) = self
             .http
             .get(format!("http://127.0.0.1:{port}/v1/models"))
+            .header("Authorization", self.authorization.as_str())
             .config()
             .timeout_global(Some(Duration::from_millis(900)))
             .build()
@@ -198,11 +167,6 @@ impl Server {
         check(cancelled)?;
         let port = match self.process.running_port()? {
             Some(port) => port,
-            None if self.has_model(SHARED_PORT) => {
-                check(cancelled)?;
-                self.ready = Some(SHARED_PORT);
-                return Ok(());
-            }
             None => self.start_private(cancelled)?,
         };
         let deadline = Instant::now() + Duration::from_secs(180);
@@ -212,7 +176,7 @@ impl Server {
             check(cancelled)?;
             if self.process.running_port()? != Some(port) {
                 return Err(
-                    tr("Не удалось загрузить переводчик. См. logs/manga-translator.log.").into(),
+                    tr("Не удалось загрузить переводчик. Проверьте свободную память и перезапустите FolioLingo.").into(),
                 );
             }
             if available {
@@ -244,17 +208,16 @@ impl Server {
         let mut retries = 0;
         loop {
             check(cancelled)?;
-            if (port == SHARED_PORT && !self.has_model(port))
-                || (port != SHARED_PORT && self.process.running_port()? != Some(port))
-            {
+            if self.process.running_port()? != Some(port) {
                 return Err(tr("Переводчик недоступен. Запустите перевод ещё раз.").into());
             }
             check(cancelled)?;
             let client = self.http.clone();
             let data = payload.clone();
+            let authorization = self.authorization.clone();
             let (tx, rx) = mpsc::channel();
             thread::spawn(move || {
-                let _ = tx.send(post(&client, port, &data));
+                let _ = tx.send(post(&client, port, &data, &authorization));
             });
             let response = loop {
                 check(cancelled)?;
@@ -326,9 +289,10 @@ fn advertises_engine(info: &Value) -> bool {
         .is_some_and(|models| models.iter().any(|model| model["id"] == "foliolingo"))
 }
 
-fn post(client: &Agent, port: u16, payload: &Value) -> Result<Reply, String> {
+fn post(client: &Agent, port: u16, payload: &Value, authorization: &str) -> Result<Reply, String> {
     let mut response = client
         .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+        .header("Authorization", authorization)
         .send_json(payload)
         .map_err(|e| format!("{} {e}", tr("Нет ответа от переводчика.")))?;
     let status = response.status().as_u16();
@@ -373,7 +337,76 @@ mod tests {
     }
 
     #[test]
-    fn only_reuse_servers_with_the_expected_model() {
+    fn cpu_server_uses_a_private_loopback_port_and_standard_options() {
+        let server = Server::new(PathBuf::from(r"C:\Программа 1"));
+        let command = server.command(49721, "synthetic-key");
+        assert!(command
+            .get_envs()
+            .any(|(name, value)| name == "LLAMA_API_KEY"
+                && value.is_some_and(|s| s == "synthetic-key")));
+        assert!(command.get_envs().all(|(name, value)| {
+            let name = name.to_string_lossy().to_ascii_uppercase();
+            !name.starts_with("LLAMA_") || name == "LLAMA_API_KEY" || value.is_none()
+        }));
+        let args = command
+            .get_args()
+            .map(|s| s.to_string_lossy())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            args,
+            [
+                "-m",
+                r"C:\Программа 1\models/translation.gguf",
+                "--alias",
+                "foliolingo",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "49721",
+                "-c",
+                "8192",
+                "-np",
+                "1",
+                "-ngl",
+                "0",
+                "--no-webui",
+                "--offline",
+                "--log-disable",
+                "--jinja"
+            ]
+        );
+    }
+
+    #[test]
+    #[ignore = "requires the local CPU translation engine"]
+    fn private_engine_returns_structured_text() {
+        let root = std::env::var_os("FOLIOLINGO_ENGINE_ROOT")
+            .map(PathBuf::from)
+            .unwrap_or_else(crate::project_root);
+        let mut server = Server::new(root);
+        let cancel = AtomicBool::new(false);
+        server.ensure_ready(&cancel).unwrap();
+        let port = server.ready.unwrap();
+        let anonymous = server
+            .http
+            .get(format!("http://127.0.0.1:{port}/v1/models"))
+            .call()
+            .unwrap();
+        assert_eq!(anonymous.status().as_u16(), 401);
+        let reply = server.chat(
+            "Translate the lines to Russian. Return JSON with lines and uncertain. Use an empty list if all lines are clear.",
+            r#"{"lines":{"1":"The train leaves at nine."}}"#,
+            &cancel
+        ).unwrap();
+        let result: Value = serde_json::from_str(&reply).unwrap();
+        assert!(result["lines"]["1"]
+            .as_str()
+            .is_some_and(|s| s.chars().any(|c| ('а'..='я').contains(&c))));
+        assert!(result["uncertain"].is_array());
+    }
+
+    #[test]
+    fn only_accept_the_expected_model() {
         assert!(!advertises_engine(&json!({"message": "Hello"})));
         assert!(!advertises_engine(&json!({"data": [{"id": "other"}]})));
         assert!(advertises_engine(

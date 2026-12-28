@@ -33,6 +33,7 @@ fn project_root() -> PathBuf {
     #[cfg(any(test, debug_assertions))]
     if !dir.join("manga_translator/desktop_worker.py").is_file()
         && !dir.join("bin/llama/llama-server.exe").is_file()
+        && !dir.join("packaging/setup.ps1").is_file()
     {
         return Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -266,7 +267,7 @@ struct App {
 }
 
 fn intro() -> &'static str {
-    tr("Файлы обрабатываются на этом компьютере")
+    tr("Local LLM · Файлы обрабатываются на этом компьютере")
 }
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 enum Primary {
@@ -934,17 +935,11 @@ impl App {
             _ => {}
         }
     }
-    fn run(mut self) {
+    fn run(mut self, arguments: Vec<PathBuf>) {
         self.render();
         self.status(intro(), vec![]);
         self.ui.show();
-        self.load(
-            std::env::args_os()
-                .skip(1)
-                .map(PathBuf::from)
-                .filter(|p| p.exists())
-                .collect(),
-        );
+        self.load(arguments.into_iter().filter(|path| path.exists()).collect());
         loop {
             match self.ui.event() {
                 Event::Wake => self.receive(),
@@ -984,8 +979,12 @@ fn same_path(a: &Path, b: &Path) -> bool {
 
 fn main() {
     i18n::init();
+    let arguments = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    if !ui::setup::prepare(&project_root()) {
+        return;
+    }
     match Window::new() {
-        Ok(ui) => App::new(ui).run(),
+        Ok(ui) => App::new(ui).run(arguments),
         Err(e) => ui::startup_error(&e),
     }
 }

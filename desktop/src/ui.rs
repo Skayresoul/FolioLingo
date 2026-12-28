@@ -25,6 +25,7 @@ use crate::i18n::{tr, wide_caption};
 pub mod batch;
 mod dialogs;
 mod draw;
+pub mod setup;
 use draw::{Layout, Scale};
 
 pub const SOURCE: i32 = 101;

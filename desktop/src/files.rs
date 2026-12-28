@@ -248,7 +248,7 @@ impl<'a> Converter<'a> {
     }
 }
 
-fn helper_job(child: &Child) -> io::Result<OwnedHandle> {
+pub(crate) fn helper_job(child: &Child) -> io::Result<OwnedHandle> {
     let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     unsafe {
