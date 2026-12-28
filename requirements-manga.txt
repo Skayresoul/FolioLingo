@@ -1,0 +1,8 @@
+requests>=2.31,<3
+streamlit>=1.59.2,<2
+PyMuPDF>=1.26.5,<2
+Pillow>=11
+rapidocr-onnxruntime==1.2.3
+onnxruntime>=1.17
+numpy>=1.26
+opencv-python>=4.9
