@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+from functools import lru_cache
+from math import ceil, floor, hypot, isfinite
+import re
+from threading import Lock, get_ident
+from unicodedata import bidirectional
+
+import numpy as np
+from PIL import Image
+
+_LOCK = Lock()
+_SIDE = 1792
+_CJK = r"[\u3000-\u30ff\u3400-\u9fff！？]"
+
+def _join_text(words):
+
+    text = " ".join(w for w in words if w)
+    text = re.sub(fr"(?<={_CJK}) ?([?!])", lambda m: "？" if m[1] == "?" else "！", text)
+    return re.sub(fr"(?<={_CJK}) (?={_CJK})", "", text)
+
+@lru_cache(maxsize=1)
+def _engine():
+    from rapidocr_onnxruntime import RapidOCR, utils
+
+    factory = getattr(utils, "SessionOptions", None)
+    owner = get_ident()
+
+    def limited_options():
+        opts = factory()
+        if get_ident() == owner:
+            opts.intra_op_num_threads = 4
+            opts.inter_op_num_threads = 1
+        return opts
+
+    if factory is not None:
+        utils.SessionOptions = limited_options
+    try:
+        return RapidOCR(
+            intra_op_num_threads=4, inter_op_num_threads=1,
+            use_angle_cls=False, min_height=0, width_height_ratio=-1,
+
+            det_model_path=None, det_limit_type="max", det_limit_side_len=_SIDE,
+            det_box_thresh=0.43, det_unclip_ratio=1.38,
+
+            text_score=0.0,
+        )
+    finally:
+        if factory is not None:
+            utils.SessionOptions = factory
+
+def _tiles(width, height):
+
+    short, long = sorted((width, height))
+    span = max(_SIDE, int(short * 1.8))
+    if long <= span:
+        yield 0, 0, width, height
+        return
+    steps = ceil((long - span) / (0.83 * span))
+    for i in range(steps + 1):
+        start = round(i * (long - span) / steps)
+        if height > width:
+            yield 0, start, width, start + span
+        else:
+            yield start, 0, start + span, height
+
+def _area(box):
+    x, y, r, b = box
+    return (r - x) * (b - y)
+
+def _overlap(a, b):
+    w = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+    h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    return w * h / min(_area(a), _area(b))
+
+def _tilted_quad(points):
+
+    if len(points) != 4:
+        return None
+    p = list(points)
+    a, b, _, d = p
+    width = hypot(b[0] - a[0], b[1] - a[1])
+    height = hypot(d[0] - a[0], d[1] - a[1])
+    if height > width:
+        p = p[1:] + p[:1]
+        width, height = height, width
+    if height < 5 or width < 1.5 * height:
+        return None
+    if p[1][0] < p[0][0]:
+        p = p[2:] + p[:2]
+    (x, y), (r, s), (u, v), (i, j) = p
+    dx, dy = r - x, s - y
+
+    if (abs(dy) < .12 * width or dx < .17 * width
+            or dx * (j - y) - dy * (i - x) < .96 * width * height
+            or hypot(x + u - r - i, y + v - s - j) > max(2, .15 * height)):
+        return None
+    return p
+
+def detect_lines(image: Image.Image) -> list[dict]:
+
+    if min(image.size) < 8:
+        return []
+    candidates = []
+    for tile in _tiles(*image.size):
+        crop = image.crop(tile)
+        if "A" in crop.getbands() or "transparency" in crop.info:
+            rgba = crop.convert("RGBA")
+            crop = Image.new("RGB", rgba.size, "white")
+            crop.paste(rgba, mask=rgba.getchannel("A"))
+        else:
+            crop = crop.convert("RGB")
+
+        w, h = crop.size
+        scale = min(_SIDE / max(w, h), 2, max(1, 960 / max(w, h)))
+        if scale != 1:
+            crop = crop.resize((round(w * scale), round(h * scale)), Image.Resampling.LANCZOS)
+
+        if min(crop.size) < 32:
+            continue
+        with _LOCK:
+            result, _ = _engine()(np.asarray(crop))
+        x, y, r, b = tile
+        for points, hint, score in result or ():
+            if len(points) < 3 or not all(isfinite(v) for pt in points for v in pt):
+                continue
+            xx, yy = zip(*points)
+            box = [
+                max(x, x + floor(min(xx) * w / crop.width)),
+                max(y, y + floor(min(yy) * h / crop.height)),
+                min(r, x + ceil((max(xx) + 1) * w / crop.width)),
+                min(b, y + ceil((max(yy) + 1) * h / crop.height)),
+            ]
+            bw, bh = box[2] - box[0], box[3] - box[1]
+            if min(bw, bh) < 4 or max(bw, bh) < 8 or not isfinite(float(score)):
+                continue
+
+            cut = any(abs(v - t) < 3 and t != edge for v, t, edge in zip(
+                box, tile, (0, 0, *image.size)
+            ))
+            item = dict(box=box, text=hint.strip(), confidence=round(float(score), 4))
+
+            quad = _tilted_quad([[x + float(i) * w / crop.width, y + float(j) * h / crop.height]
+                                 for i, j in points])
+            if quad and all(x <= i < r and y <= j < b for i, j in quad):
+                item["quad"] = quad
+            candidates.append((cut, item))
+
+    kept = []
+    for _, item in sorted(candidates, key=lambda v: (v[0], -v[1]["confidence"], v[1]["box"])):
+        if not any(_overlap(item["box"], prev["box"]) > 0.82 for prev in kept):
+            kept.append(item)
+    kept.sort(key=lambda v: (v["box"][1], v["box"][0]))
+    return [dict(id=i, **line) for i, line in enumerate(kept, 1)]
+
+def _vertical(box, text=""):
+
+    return text.strip() not in ("I", "i", "l", "1", "!", "?") and (
+        box[3] - box[1] > 1.4 * (box[2] - box[0]))
+
+def _neighbors(first, second):
+
+    a, b = first["box"], second["box"]
+    vertical = _vertical(a, first["text"]) or _vertical(b, second["text"])
+    if vertical:
+
+        if any(r - x > 1.4 * (s - y) for x, y, r, s in (a, b)):
+            return False
+        a, b = (a[1], a[0], a[3], a[2]), (b[1], b[0], b[3], b[2])
+    x, y, r, s = a
+    u, v, m, n = b
+    small, large = sorted((s - y, n - v))
+    if large > 2 * small:
+        return False
+    along = min(r, m) - max(x, u)
+    across = min(s, n) - max(y, v)
+    if across > 0.55 * small:
+        gap = .7 if min(r - x, m - u) < small else .5
+        return along >= -gap * small
+    offset = abs(x + r - u - m)
+    aligned = (offset <= max(1.4 * small, 0.55 * max(r - x, m - u))
+               or min(abs(x - u), abs(r - m)) < 0.4 * small)
+
+    centered = (not vertical and offset <= small and large <= 1.3 * small
+                and max(r - x, m - u) >= 2.5 * small)
+    gap = 1.05 if centered else .7
+    return aligned and along >= 0.45 * min(r - x, m - u) and across >= -gap * small
+
+def _rows(items, rtl):
+
+    row = []
+    for item in sorted(items, key=lambda a: a["box"][1]):
+        _, y, _, bottom = item["box"]
+        if row and y >= limit:
+            yield from sorted(row, key=lambda a: a["box"][0], reverse=rtl)
+            row = []
+        if not row:
+            limit = y + 0.5 * (bottom - y)
+        row.append(item)
+    yield from sorted(row, key=lambda a: a["box"][0], reverse=rtl)
+
+def _columns(items, rtl):
+
+    def center(item):
+        x, _, r, _ = item["box"]
+        return (x + r) / 2
+
+    column = []
+    for item in sorted(items, key=center, reverse=rtl):
+        if column and abs(center(item) - anchor) > tolerance:
+            yield from sorted(column, key=lambda a: a["box"][1])
+            column = []
+        if not column:
+            anchor = center(item)
+            tolerance = (item["box"][2] - item["box"][0]) * .55
+        column.append(item)
+    yield from sorted(column, key=lambda a: a["box"][1])
+
+def group_lines(lines: list[dict], direction: str = "rtl") -> list[dict]:
+
+    if direction not in ("ltr", "rtl"):
+        raise ValueError("direction must be 'ltr' or 'rtl'")
+    rtl = direction == "rtl"
+    remaining = sorted(lines, key=lambda a: a["id"], reverse=True)
+    groups = []
+    while remaining:
+        block = [remaining.pop()]
+
+        for seed in block:
+            for i in range(len(remaining) - 1, -1, -1):
+                if _neighbors(seed, remaining[i]):
+                    block.append(remaining.pop(i))
+        if any(_vertical(a["box"], a["text"]) for a in block):
+            block = list(_columns(block, rtl))
+        else:
+
+            script_rtl = any(bidirectional(c) in ("R", "AL") for a in block for c in a["text"])
+            block = list(_rows(block, script_rtl))
+        xs, ys, rs, bs = zip(*(a["box"] for a in block))
+        groups.append(dict(
+            ids=[a["id"] for a in block],
+            box=[min(xs), min(ys), max(rs), max(bs)],
+            source=_join_text(a["text"] for a in block),
+            confidence=round(sum(a["confidence"] for a in block) / len(block), 4),
+        ))
+    return list(_rows(groups, rtl))
