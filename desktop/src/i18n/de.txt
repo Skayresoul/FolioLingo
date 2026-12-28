@@ -103,7 +103,7 @@ Das Fenster für die Stapelverarbeitung konnte nicht geöffnet werden.
 Die Übersetzung enthält ungespeicherte Änderungen. Verwerfen und fortfahren?
 Kein Text gefunden.
 PDF wird gespeichert…
-Dateien werden auf diesem Computer verarbeitet
+Local LLM · Dateien werden auf diesem Computer verarbeitet
 Übersetzen und PDF speichern
 PDF speichern
 PDF aktualisieren
@@ -169,8 +169,8 @@ Für dieses Format ist der Projektordner mit dem Modul manga_translator erforder
 Das Programm zum Lesen der Dokumente wurde beendet.
 Die Dateiverarbeitung reagiert nicht. Prüfen Sie Python und requirements-manga.txt.
 Übersetzung abgebrochen.
-Übersetzungsdienst starten oder models/translation.gguf hinzufügen.
-Die Übersetzungsengine konnte nicht geladen werden. Siehe logs/manga-translator.log.
+Die Datei models/translation.gguf fehlt. Starten Sie FolioLingo neu.
+Die Übersetzungsengine konnte nicht geladen werden. Prüfen Sie den freien Arbeitsspeicher und starten Sie FolioLingo neu.
 Die Übersetzungsengine wurde nicht innerhalb von drei Minuten geladen.
 Die Übersetzungsengine ist noch nicht geladen.
 Die Übersetzungsengine ist nicht mehr verfügbar. Starten Sie die Übersetzung erneut.
@@ -246,3 +246,16 @@ llama-server.exe konnte nicht gestartet werden.
 HTTP-Status des Übersetzungsservers
 Prüfen Sie die Übersetzungsengine und den Kontext.
 Die Übersetzungsengine antwortet nicht.
+FolioLingo wird eingerichtet
+Local LLM · Für die Ersteinrichtung werden mehrere Gigabyte heruntergeladen. Danach können Sie offline übersetzen.
+Komponenten werden geprüft
+Python wird installiert
+Bibliotheken werden installiert
+Übersetzungsengine wird installiert
+Übersetzungsdateien werden heruntergeladen
+Texterkennung wird eingerichtet
+Einrichtung wird abgeschlossen
+Einrichtung fehlgeschlagen
+Prüfen Sie Internetverbindung, freien Speicherplatz und Zugriffsrechte für den Programmordner. Versuchen Sie es dann erneut.
+Erneut versuchen
+Dateien fehlen oder sind beschädigt. Entpacken Sie das gesamte Archiv und versuchen Sie es erneut.

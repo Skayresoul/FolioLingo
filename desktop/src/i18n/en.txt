@@ -103,7 +103,7 @@ Could not open the batch dialog.
 You have unsaved translation edits. Discard them and continue?
 No text found.
 Saving PDF…
-Files are processed on this computer
+Local LLM · Files are processed on this computer
 Translate and save PDF
 Save PDF
 Update PDF
@@ -169,8 +169,8 @@ This format requires the project folder with the manga_translator module.
 The document reader closed.
 The document reader is not responding. Check Python and requirements-manga.txt.
 Translation cancelled.
-Start the translation service or add models/translation.gguf.
-Could not load the translation engine. See logs/manga-translator.log.
+The file models/translation.gguf is missing. Restart FolioLingo.
+Could not load the translation engine. Check available memory and restart FolioLingo.
 The translation engine took longer than three minutes to start.
 The translation engine is not loaded yet.
 Translation engine unavailable. Try translating again.
@@ -246,3 +246,16 @@ Could not start llama-server.exe.
 Translation server returned HTTP
 Check the translation engine and context.
 No response from the translation engine.
+Setting up FolioLingo
+Local LLM · The first setup downloads several gigabytes. After setup you can translate offline.
+Checking components
+Installing Python
+Installing libraries
+Installing the translation engine
+Downloading translation files
+Setting up text recognition
+Finishing setup
+Setup could not finish
+Check your internet connection, free disk space and access to the app folder. Then try again.
+Retry
+Some files are missing or damaged. Extract the entire archive and try again.

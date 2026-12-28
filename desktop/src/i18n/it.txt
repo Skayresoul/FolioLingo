@@ -103,7 +103,7 @@ Impossibile aprire la finestra di elaborazione.
 Ci sono modifiche non salvate. Scartarle e continuare?
 Nessun testo trovato.
 Salvataggio PDF…
-I file vengono elaborati su questo computer
+Local LLM · I file vengono elaborati su questo computer
 Traduci e salva PDF
 Salva PDF
 Aggiorna PDF
@@ -169,8 +169,8 @@ Serve la cartella del progetto con manga_translator.
 Il lettore di documenti si è chiuso.
 Il lettore non risponde. Controlla Python e requirements-manga.txt.
 Traduzione annullata.
-Avvia il servizio di traduzione o aggiungi models/translation.gguf.
-Avvio fallito. Vedi logs/manga-translator.log.
+Manca il file models/translation.gguf. Riavvia FolioLingo.
+Impossibile caricare il motore di traduzione. Controlla la memoria disponibile e riavvia FolioLingo.
 Avvio del motore oltre i tre minuti.
 Il motore non è ancora pronto.
 Motore non disponibile. Riprova a tradurre.
@@ -246,3 +246,16 @@ Errore di avvio di llama-server.exe.
 Risposta del server di traduzione HTTP
 Verifica il motore e il contesto.
 Il motore non risponde.
+Configurazione di FolioLingo
+Local LLM · La prima installazione richiede il download di diversi gigabyte. In seguito potrai tradurre anche senza connessione.
+Verifica dei componenti
+Installazione di Python
+Installazione delle librerie
+Installazione del motore di traduzione
+Download dei file di traduzione
+Configurazione del riconoscimento del testo
+Completamento della configurazione
+Configurazione non riuscita
+Controlla la connessione, lo spazio disponibile su disco e le autorizzazioni per la cartella dell’app. Poi riprova.
+Riprova
+Alcuni file sono mancanti o danneggiati. Estrai l’intero archivio e riprova.

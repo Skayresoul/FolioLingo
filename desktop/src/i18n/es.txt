@@ -103,7 +103,7 @@ No se pudo abrir la ventana de lotes.
 Hay cambios sin guardar. ¿Descartarlos y continuar?
 No se encontró texto.
 Guardando PDF…
-Los archivos se procesan en este equipo
+Local LLM · Los archivos se procesan en este equipo
 Traducir y guardar PDF
 Guardar PDF
 Actualizar PDF
@@ -169,8 +169,8 @@ Se necesita la carpeta del proyecto con manga_translator.
 Se cerró el lector de documentos.
 El lector no responde. Revisa Python y requirements-manga.txt.
 Traducción cancelada.
-Inicia el servicio de traducción o añade models/translation.gguf.
-Error al iniciar el motor. Consulta logs/manga-translator.log.
+Falta el archivo models/translation.gguf. Reinicia FolioLingo.
+No se pudo cargar el motor de traducción. Comprueba la memoria disponible y reinicia FolioLingo.
 El motor tardó más de tres minutos en iniciar.
 El motor aún no está listo.
 Motor no disponible. Vuelve a traducir.
@@ -246,3 +246,16 @@ Error al iniciar llama-server.exe.
 Respuesta del servidor de traducción HTTP
 Revisa el motor y el contexto.
 El motor no responde.
+Configurando FolioLingo
+Local LLM · La primera instalación requiere descargar varios gigabytes. Después podrás traducir sin conexión.
+Comprobando componentes
+Instalando Python
+Instalando bibliotecas
+Instalando el motor de traducción
+Descargando archivos de traducción
+Configurando el reconocimiento de texto
+Finalizando la configuración
+No se pudo completar la configuración
+Comprueba la conexión, el espacio disponible en disco y el acceso a la carpeta de la aplicación. Después vuelve a intentarlo.
+Reintentar
+Faltan archivos o están dañados. Extrae todo el contenido del archivo y vuelve a intentarlo.

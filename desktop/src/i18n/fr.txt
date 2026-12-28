@@ -103,7 +103,7 @@ Impossible d’ouvrir la fenêtre de traitement par lots.
 La traduction contient des modifications non enregistrées. Les abandonner et continuer ?
 Aucun texte trouvé.
 Enregistrement du PDF…
-Les fichiers sont traités sur cet ordinateur
+Local LLM · Les fichiers sont traités sur cet ordinateur
 Traduire et enregistrer le PDF
 Enregistrer le PDF
 Mettre à jour le PDF
@@ -169,8 +169,8 @@ Ce format nécessite le dossier du projet contenant le module manga_translator.
 Le lecteur de documents s’est arrêté.
 Le traitement des fichiers ne répond pas. Vérifiez Python et requirements-manga.txt.
 Traduction annulée.
-Lancez le service de traduction ou ajoutez models/translation.gguf.
-Impossible de charger le moteur de traduction. Consultez logs/manga-translator.log.
+Le fichier models/translation.gguf est introuvable. Redémarrez FolioLingo.
+Impossible de charger le moteur de traduction. Vérifiez la mémoire disponible et redémarrez FolioLingo.
 Le moteur de traduction n’a pas pu être chargé en trois minutes.
 Le moteur de traduction n’est pas encore chargé.
 Le moteur de traduction n’est plus disponible. Relancez la traduction.
@@ -246,3 +246,16 @@ Impossible de démarrer llama-server.exe.
 Code HTTP du serveur de traduction
 Vérifiez le moteur de traduction et le contexte.
 Le moteur de traduction ne répond pas.
+Configuration de FolioLingo
+Local LLM · La première installation nécessite le téléchargement de plusieurs gigaoctets. Vous pourrez ensuite traduire hors connexion.
+Vérification des composants
+Installation de Python
+Installation des bibliothèques
+Installation du moteur de traduction
+Téléchargement des fichiers de traduction
+Configuration de la reconnaissance de texte
+Finalisation de la configuration
+Échec de la configuration
+Vérifiez votre connexion, l’espace disque disponible et les droits d’accès au dossier de l’application, puis réessayez.
+Réessayer
+Certains fichiers sont absents ou endommagés. Extrayez toute l’archive et réessayez.
