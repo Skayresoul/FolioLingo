@@ -3,8 +3,8 @@
 </p>
 
 <h1 align="center">FolioLingo</h1>
-<p align="center"><b>Translate a comic and keep its artwork.</b><br>
-Open a book, edit the dialogue and save a new PDF with the translation inside the speech bubbles.</p>
+<p align="center"><b>Translate comics with a local LLM.</b><br>
+Read manga, edit dialogue and export a new PDF with the translation inside the speech bubbles.</p>
 
 <p align="center">
   <a href="https://github.com/Skayresoul/FolioLingo/releases/latest"><b>Download</b></a> ·
@@ -12,77 +12,66 @@ Open a book, edit the dialogue and save a new PDF with the translation inside th
   <a href="https://github.com/Skayresoul/FolioLingo/issues">Report a problem</a>
 </p>
 
-![Sample page showing dialogue before and after translation](assets/demo.png)
+![A Japanese comic panel and the same artwork with English lettering](assets/demo.png)
 
-## Choose an edition
+## Get started
 
-| Platform | Download | Interface |
+| Platform | Download | First launch |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/Skayresoul/FolioLingo/releases/download/v1.0.0/FolioLingo-1.0.0-Windows-x64-Setup.exe) | Native Rust app, local web app and CLI |
-| macOS | [ZIP](https://github.com/Skayresoul/FolioLingo/releases/download/v1.0.0/FolioLingo-1.0.0-macOS.zip) | Local web app and CLI |
-| Linux | [tar.gz](https://github.com/Skayresoul/FolioLingo/releases/download/v1.0.0/FolioLingo-1.0.0-Linux.tar.gz) | Local web app and CLI |
+| Windows x64 | [Setup.exe](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.0/FolioLingo-1.1.0-Windows-x64-Setup.exe) | Install and open **FolioLingo** |
+| macOS, Apple Silicon or Intel | [ZIP](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.0/FolioLingo-1.1.0-macOS.zip) | Extract and run `Web.command` |
+| Linux, x64 or ARM64 with glibc | [tar.gz](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.0/FolioLingo-1.1.0-Linux.tar.gz) | Extract and run `sh ./web.sh` |
 
-**Before translating**, set up a local translation service. The downloads include the app and setup scripts. Translation data and Tesseract language packs are separate. PDF and image tools require Python 3.11+ and an initial dependency download. See the [installation guide](packaging/INSTALL.md).
+**The first launch needs internet access.** Allow about 3 GB of downloads and 8 GB of free disk space. FolioLingo prepares a private Python environment, installs OCR, downloads llama.cpp and [Qwen3-4B-Instruct-2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) (Q4_K_M, 2.50 GB), and runs a test translation. No account, API key or separate model server is required. Subsequent translations work offline.
 
-## Read a chapter in another language
+Windows includes the native Rust desktop app. All three packages include a local web interface and a CLI. The macOS and Linux archives are experimental. See the [setup and recovery guide](packaging/INSTALL.md) for system requirements and upgrade notes.
 
-1. Select the source language for scans. Use automatic detection for mixed pages. Choose the output language.
-2. Open a PDF, CBZ, ZIP, image or folder of pages. Check the recognized text before translating an entire volume.
-3. Choose **Translate and save PDF** on Windows. The app writes a new file next to the original. Use **Edit text** to change a line, then export again.
+## Translate a chapter on Windows
 
-The Windows edition can batch books, arrange pages, merge pictures into a PDF without translation and change lettering without repeating the translation. The CLI exports text or a text-only PDF.
+1. Open a PDF, CBZ, ZIP, image or folder. Select the source language for scans, then choose the output language.
+2. Check a few pages. Use **Edit text** to correct names, dialogue or line breaks.
+3. Choose **Translate and save PDF**. The app writes a new file next to the original.
 
-| Input | What happens |
-| --- | --- |
-| PDF with selectable text | Reads the existing text where possible |
-| Scans, images and comics | Groups recognized text into dialogue and fits translated lines to the page |
-| TXT, Markdown or OCR JSON | Translates text with optional glossary entries and a second review pass |
+Queue several books, reorder images or combine them into a PDF without translation. Adjust lettering and export again without retranslating the dialogue. For a text-only workflow the CLI accepts plain text, Markdown and OCR JSON.
 
 ### Interface languages
 
 English · Русский · 简体中文 · 日本語 · 한국어 · Deutsch · Français · Español · Italiano · Português (Brasil) · Українська
 
-Interface language and translation direction are independent. Choose **More → Interface language** in the Windows app.
+Choose **More → Interface language** in the Windows app. Translation direction is independent of the interface language.
 
-### Local setup
+### How it works
 
-Run a compatible translation service on `127.0.0.1:8080` with the alias `foliolingo`. It must support `GET /v1/models` and `POST /v1/chat/completions`, including structured JSON responses. For example, with a compatible local llama.cpp installation and a translation file you have permission to use, run
+FolioLingo reads embedded PDF text where possible and uses local OCR for scans. It groups dialogue, translates it with a glossary and an optional second pass, then fits the text to the page. Vertical Japanese and Chinese scans benefit from the extra Tesseract packs. Translated text is laid out horizontally.
 
-```sh
-llama-server -m /path/to/translation.gguf --alias foliolingo --host 127.0.0.1 --port 8080 -c 12288
-```
-
-The Windows app also looks for `bin/llama/llama-server.exe` and `models/translation.gguf` in the app directory if the service is unavailable. The Python interfaces accept `MANGA_BASE_URL` for a different loopback address and `MANGA_MODEL` for a different service alias.
-
-For vertical Japanese or Chinese scans, install Tesseract with `jpn` and `jpn_vert`, `chi_sim` and `chi_sim_vert`, or `chi_tra` and `chi_tra_vert`. The app lays out translations horizontally. A compatible system font improves regional glyph forms.
+The default engine listens on a temporary loopback port and requires a session key. Document images stay in the document tools. Only dialogue, context and glossary entries go to the local LLM. Python tools can cache translations locally. Disable the cache in settings or pass `--no-cache` to the CLI.
 
 ### From source
 
-```sh
-python -m venv .venv
-# Linux or macOS
-. .venv/bin/activate
-python -m pip install -r requirements-manga.txt
-python -m streamlit run manga_translator_ui.py --server.address 127.0.0.1
+Use a clean checkout in a writable folder. On Windows run the following in PowerShell to set up the runtime and try the CLI.
+
+```powershell
+.\packaging\setup.ps1
+.\.venv\Scripts\python.exe -I packaging\launch.py cli --from ja --to en --text "駅はどこですか？" --fast
 ```
 
-On Windows, use `.venv\Scripts\Activate.ps1` in PowerShell. To build the native app with Rust MSVC and the Windows SDK, run
+To build the desktop app with Rust MSVC and the Windows SDK, run
 
 ```powershell
 cargo build --release --locked --manifest-path desktop/Cargo.toml
 Copy-Item desktop/target/release/manga-desk.exe ./FolioLingo.exe
 ```
 
-Keep the executable beside `manga_translator` and the environment. For a text-only command try
+On Linux or macOS, build a portable archive with Python 3.11+ and launch it from the extracted folder.
 
 ```sh
-python -m manga_translator.cli --from ja --to en --text "駅はどこですか？" --fast
+python3 packaging/build.py --portable --out dist
 ```
 
-### Privacy and limitations
+Advanced users of the Python interfaces can specify a compatible loopback endpoint with `MANGA_BASE_URL` and its alias with `MANGA_MODEL`. These change the translation endpoint only. Packaged launchers still prepare the default engine.
 
-The translation client sends dialogue, context and glossary entries to your local service. Page images stay in the document tools. The Python interfaces support a local translation cache. Disable it in settings or pass `--no-cache` to the CLI if needed.
+### Limitations
 
-Decorative lettering, transparent balloons and text across drawings can leave artifacts. Review names, implied subjects, jokes and time expressions. Use only material you have permission to process. When reporting a bug, share a minimal example you can distribute and remove personal paths.
+Decorative lettering, transparent balloons and text across drawings can leave artifacts. Review names, implied subjects, jokes and time expressions. Use material you have permission to process. For bug reports, share a minimal example you can distribute and remove personal paths.
 
 [Third-party notices](NOTICE.md) · [Build installers](packaging/build.py)

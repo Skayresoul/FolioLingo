@@ -94,7 +94,7 @@ with st.container(horizontal=True, vertical_alignment="center"):
     st.title("FolioLingo")
     st.selectbox(t["interface"], list(UI_LANGUAGES), format_func=UI_LANGUAGES.get,
                  key="interface", width=225)
-st.caption(t["local"])
+st.caption(t["local"] + "  ·  Local LLM")
 mode = st.segmented_control(t["source"], ["text", "file", "path"], default="text",
                             format_func=t.get, required=True, key="mode", label_visibility="collapsed")
 left, right = st.columns(2, gap="large")
