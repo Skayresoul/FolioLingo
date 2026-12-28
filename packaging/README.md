@@ -1,6 +1,6 @@
 # Build the installers
 
-Run these commands from a clean standalone FolioLingo checkout. Use Python 3.11 or newer. The archives include the application code, notices, launchers and installer scripts. The Windows installer also includes the Rust GUI and bundled license texts. Python dependencies are fetched by pip during installation. Translation services, OCR packs and external executables stay separate.
+Run these commands from a clean standalone FolioLingo checkout. Use Python 3.11 or newer. The archives include the application code, notices, launchers and installer scripts. The Windows installer also includes the Rust GUI and bundled license texts. The private Python runtime, dependencies, OCR packs, local LLM and model weights are fetched on first launch.
 
     python packaging/build.py --portable --out dist
 

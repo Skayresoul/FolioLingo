@@ -1,38 +1,50 @@
-# Install FolioLingo 1.0.0
+# Install FolioLingo 1.1.0
 
-## Prerequisites
-
-The Python tools use 64-bit Python 3.11 or later with venv and pip. Setup downloads the packages in requirements-manga.txt into a private .venv folder. On Linux, install your distribution's venv package and the runtime libraries for OpenCV, including libGL if required. Package availability depends on your OS, CPU and Python release.
-
-For translation, start a compatible local translation service at http://127.0.0.1:8080/v1 with the alias foliolingo. See README.md for configuration. The service and its data files are installed separately. Keep the service bound to loopback.
-
-For additional OCR languages, install Tesseract separately and install the relevant traineddata files. For vertical text, include the matching *_vert language packs. The app can use Tesseract on PATH or TESSERACT_CMD pointing to its executable. To use a custom language directory, set TESSDATA_PREFIX to that directory before launching. See NOTICE.md for dependency and license information.
+Use a writable folder, a 64-bit system and an internet connection for the first launch. Allow about 3 GB of downloads and 8 GB of free disk space. Keep extra space for books, output files and any previous installation. We recommend 8 GB of RAM or more for the local model. Translation speed depends on the processor and available memory.
 
 ## Windows x64
 
-1. Run FolioLingo-1.0.0-Windows-x64-Setup.exe. It installs for the current account.
-2. Leave the Python task selected for PDF, scans, the web interface and the CLI. An internet connection is needed for the default pip installation.
-3. Open FolioLingo from the Start menu. If Python setup failed or you skipped it, install Python and run Setup-Python.cmd from the application folder.
+1. Run `FolioLingo-1.1.0-Windows-x64-Setup.exe` on Windows 10 (1809 or later) or Windows 11. The default folder is `%LOCALAPPDATA%\Programs\FolioLingo`.
+2. Open FolioLingo at the end of installation or from the Start menu. Watch the progress in the setup window. If a download stops, retry after reconnecting.
+3. Open a book, choose the translation language and save a new PDF. Keep the original for comparison.
 
-Web.cmd starts the local web interface. CLI.cmd --help lists command-line options. Setup-Python.cmd --check verifies the Python installation. To install offline from a complete folder of compatible wheels, skip the Python task and run Setup-Python.cmd --wheelhouse "D:\wheels".
+`Web.cmd` launches the local web interface. `CLI.cmd --help` lists command-line options. Setup uses Windows PowerShell, curl and tar. No separate Python or model installation is needed.
 
-Uninstall through Windows Settings. A private Python environment and any files created after installation can remain in the installation folder. Back up your own files before deleting a leftover environment.
+## macOS and Linux
 
-## Linux
+These portable editions are experimental. Extract the entire archive into a writable folder you intend to keep. Start the local web interface with one command from that folder.
 
-Extract the archive into a writable folder that you intend to keep. Run the following commands in the extracted FolioLingo-1.0.0 folder.
+| System | Launch |
+| --- | --- |
+| macOS, Apple Silicon or Intel | Open `Web.command` in Terminal or run `sh ./web.sh` |
+| Linux, x86_64 or ARM64 | Run `sh ./web.sh` |
 
-    ./install.sh
-    ./web.sh
+Use a recent OS with curl, tar and sha256sum or shasum. Linux requires glibc, compatible system libraries for the Ubuntu build of llama.cpp, OpenMP and OpenCV (including libGL where applicable). Availability of binary Python packages varies by OS version. The additional Tesseract wheels for macOS require macOS 15 or later. The files are unsigned. Follow your organization's software policy.
 
-For command-line help, run ./cli.sh --help. If an archive manager omitted executable permissions, run the scripts through sh, for example sh ./install.sh.
+Open the loopback address printed by Streamlit if a browser does not open. Keep the terminal running and press Ctrl+C to stop. For a command-line translation, run
 
-## macOS
+```sh
+sh ./cli.sh --from ja --to en --text "駅はどこですか？" --fast
+```
 
-Extract the ZIP into a writable folder. Run Install.command with Terminal, then Web.command. The Linux terminal commands above are also available in the Mac archive. The scripts are unsigned. Inspect the files and follow your organization's software policy.
+## What first launch installs
 
-On both systems the extracted folder is the installation. No global Python packages, system services or shell aliases are installed. Keep that folder in place. After moving it, recreate its private environment with the installer. Use ./install.sh --check for diagnostics or ./install.sh --wheelhouse /path/to/wheels for an offline installation. To uninstall, back up your output and remove the extracted folder.
+- A private Python 3.12 runtime, a virtual environment, PDF tools and RapidOCR.
+- A local llama.cpp engine and the Qwen3-4B-Instruct-2507 Q4_K_M model. The model alone is 2,497,281,120 bytes. Setup verifies its SHA-256 and checks that the engine can answer a translation request.
+- Where supported, tesserocr and 24 Tesseract language and vertical writing packs. If this optional step fails, RapidOCR remains available with more limited language coverage. Install appropriate system fonts if characters appear as empty boxes.
 
-## Using the web interface
+Setup downloads from GitHub and its file hosts, PyPI and Hugging Face. Keep these sites accessible during setup. The managed files are under `.runtime`, `.venv`, `bin/llama` and `models` in the application folder. Translations run on your device and require no API key. See [notices](https://github.com/Skayresoul/FolioLingo/blob/v1.1.0/NOTICE.md).
 
-Open the local address printed by Streamlit if a browser does not open automatically. Leave the terminal running while using the app. Press Ctrl+C there to stop it. The native Rust desktop interface is available on Windows only.
+## Repair or upgrade
+
+Close the app before running a repair. From a terminal in the application folder, use these commands.
+
+| Purpose | Windows | macOS and Linux |
+| --- | --- | --- |
+| Finish interrupted setup | `.\Setup-Python.cmd` | `sh ./install.sh` |
+| Check the installed components offline | `.\Setup-Python.cmd --check` | `sh ./install.sh --check` |
+| Reinstall packages and check downloads | `.\Setup-Python.cmd --repair` | `sh ./install.sh --repair` |
+
+Setup can resume an incomplete model download when the server supports byte ranges. A mismatched model or server directory is preserved with a `.previous-…` suffix before replacement. A previous Python environment may be retained under `.runtime`. Back up custom files before upgrading. If you move a portable installation, run setup again in its new folder.
+
+To uninstall on Windows, use Windows Settings. Downloaded runtime files can remain in the application directory. On macOS and Linux the extracted folder is the installation. Back up your own documents and custom files before removing that folder.

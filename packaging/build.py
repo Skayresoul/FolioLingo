@@ -15,12 +15,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DESKTOP = ROOT / "desktop"
 TARGET = "x86_64-pc-windows-msvc"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 NAME = f"FolioLingo-{VERSION}"
 MODULES = (
     "__init__", "assemble", "backend", "balloon_area", "bubble_text", "bubbles",
     "cli", "desktop_worker", "detect", "formats", "layout", "lettering",
-    "source", "tesseract", "translate", "web_languages",
+    "ocr_packs", "source", "tesseract", "translate", "web_languages",
 )
 
 
@@ -45,8 +45,10 @@ def payload(dest, platform):
     for f in ("LICENSE", "LICENSE.md", "LICENSE.txt"):
         if (ROOT / f).is_file():
             copy(ROOT / f, dest / f)
-    for f in ("bootstrap.py", "launch.py"):
+    for f in ("bootstrap.py", "launch.py", "engine.py", "ocr_setup.py"):
         copy(HERE / f, dest / "packaging" / f)
+    if platform == "Windows":
+        copy(HERE / "setup.ps1", dest / "packaging/setup.ps1")
     copy(HERE / "INSTALL.md", dest / "INSTALL.md")
     for module in MODULES:
         f = Path("manga_translator") / f"{module}.py"
@@ -144,6 +146,7 @@ def windows(work, extract_test):
         (Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")), "/cargo"),
         (Path(os.environ.get("RUSTUP_HOME", Path.home() / ".rustup")), "/rustup"),
     ]]
+    flags.append("-Ctarget-feature=+crt-static")
     env = dict(os.environ, CARGO_ENCODED_RUSTFLAGS="\x1f".join(flags),
                CARGO_PROFILE_RELEASE_DEBUG="0", CARGO_PROFILE_RELEASE_STRIP="true")
     subprocess.run(["cargo", "build", "--locked", "--release", "--target", TARGET,
