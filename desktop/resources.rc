@@ -3,8 +3,8 @@
 1 24 "app.manifest"
 1 ICON "translator.ico"
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
 FILETYPE 1
 BEGIN
     BLOCK "StringFileInfo"
@@ -13,8 +13,8 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "FolioLingo\0"
             VALUE "ProductName", "FolioLingo\0"
-            VALUE "FileVersion", "1.0.0\0"
-            VALUE "ProductVersion", "1.0.0\0"
+            VALUE "FileVersion", "1.1.0\0"
+            VALUE "ProductVersion", "1.1.0\0"
         END
     END
     BLOCK "VarFileInfo"
@@ -71,4 +71,19 @@ BEGIN
     LTEXT "После нажатия «Начать» выберите папку для готовых PDF.", 213, 10,241,210,38
     DEFPUSHBUTTON "Начать…", IDOK, 228,250,70,21
     PUSHBUTTON "Отмена", IDCANCEL, 304,250,66,21
+END
+
+13 DIALOGEX 0,0,356,162
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "FolioLingo"
+FONT 10, "Segoe UI"
+BEGIN
+    LTEXT "", 301, 14,13,328,16,SS_NOPREFIX
+    LTEXT "", 302, 14,33,328,34,SS_NOPREFIX
+    CONTROL "", 303, "msctls_progress32", WS_CHILD | WS_VISIBLE, 14,72,328,12
+    EDITTEXT 304, 14,67,328,44,ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+    LTEXT "", 305, 14,116,150,13,SS_NOPREFIX
+    COMBOBOX 306, 14,130,150,180,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    DEFPUSHBUTTON "", IDOK, 178,127,90,21
+    PUSHBUTTON "", IDCANCEL, 274,127,68,21
 END
