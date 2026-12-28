@@ -1,0 +1,74 @@
+#pragma code_page(65001)
+#include <windows.h>
+1 24 "app.manifest"
+1 ICON "translator.ico"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILETYPE 1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041904b0"
+        BEGIN
+            VALUE "FileDescription", "FolioLingo\0"
+            VALUE "ProductName", "FolioLingo\0"
+            VALUE "FileVersion", "1.0.0\0"
+            VALUE "ProductVersion", "1.0.0\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0419, 1200
+    END
+END
+
+10 DIALOGEX 0,0,284,86
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Другой язык"
+FONT 10, "Segoe UI"
+BEGIN
+    LTEXT "Введите название языка или код, например pt-BR", -1, 10,8,264,22
+    EDITTEXT 100, 10,32,264,17,ES_AUTOHSCROLL
+    DEFPUSHBUTTON "Выбрать", IDOK, 138,58,65,18
+    PUSHBUTTON "Отмена", IDCANCEL, 209,58,65,18
+END
+
+11 DIALOGEX 0,0,320,204
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Словарь"
+FONT 10, "Segoe UI"
+BEGIN
+    LTEXT "Имена и термины для этой сессии, по одной паре на строку.", -1, 10,8,300,22
+    LTEXT "Например, Akira = Акира", -1, 10,32,300,12
+    EDITTEXT 100, 10,50,300,116,ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL
+    DEFPUSHBUTTON "Применить", IDOK, 174,175,66,19
+    PUSHBUTTON "Отмена", IDCANCEL, 245,175,65,19
+END
+
+12 DIALOGEX 0,0,380,284
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_ACCEPTFILES
+CAPTION "Пакетная обработка"
+FONT 10, "Segoe UI"
+BEGIN
+    GROUPBOX "Что сделать", -1, 10,6,360,65
+    AUTORADIOBUTTON "Перевести каждый файл или папку в отдельный PDF", 201, 20,19,342,13,WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Перевести изображения и собрать один PDF", 202, 20,35,342,13
+    AUTORADIOBUTTON "Собрать изображения в один PDF без перевода", 203, 20,51,342,13
+
+    PUSHBUTTON "Добавить файлы…", 204, 10,79,108,19,WS_GROUP | WS_TABSTOP
+    PUSHBUTTON "Добавить папку…", 205, 124,79,108,19
+    RTEXT "Файлов и папок  0", 212, 239,83,131,13
+
+    LISTBOX 206, 10,104,286,117,LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP | WS_BORDER
+    PUSHBUTTON "Вверх", 207, 303,104,67,19
+    PUSHBUTTON "Вниз", 208, 303,127,67,19
+    PUSHBUTTON "Убрать", 209, 303,156,67,19
+    PUSHBUTTON "Очистить", 210, 303,179,67,19
+    LTEXT "", 211, 10,225,360,14,SS_PATHELLIPSIS | SS_NOPREFIX
+
+    LTEXT "После нажатия «Начать» выберите папку для готовых PDF.", 213, 10,241,210,38
+    DEFPUSHBUTTON "Начать…", IDOK, 228,250,70,21
+    PUSHBUTTON "Отмена", IDCANCEL, 304,250,66,21
+END
