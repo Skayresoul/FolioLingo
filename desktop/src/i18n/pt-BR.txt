@@ -259,3 +259,7 @@ Não foi possível concluir a configuração
 Verifique a conexão, o espaço livre em disco e as permissões de acesso à pasta do aplicativo. Tente novamente.
 Tentar novamente
 Alguns arquivos estão ausentes ou danificados. Extraia todo o conteúdo do arquivo e tente novamente.
+Tentando traduzir novamente
+Texto original mantido
+O tradutor não retornou nenhuma fala. Tente traduzir novamente.
+Continuar a partir da última página concluída

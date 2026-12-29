@@ -39,6 +39,7 @@ impl Settings {
     pub fn translate(
         &self,
         pages: &[Page],
+        checkpoint: &mut translate::Checkpoint,
         server: &Mutex<Server>,
         cancel: &AtomicBool,
         notify: impl Fn(String),
@@ -47,14 +48,15 @@ impl Settings {
         notify(tr("Подготовка движка перевода…").into());
         engine.ensure_ready(cancel)?;
         let current = std::cell::Cell::new(0);
-        translate::translate(
+        let mut interrupted = None;
+        translate::resume(
             pages,
-            &self.from,
-            &self.to,
-            &self.glossary,
-            self.polish,
+            (&self.from, &self.to, &self.glossary, self.polish),
+            checkpoint,
             |system, text| {
-                let step = if text.contains("\"draft\":") {
+                let step = if interrupted == Some(current.get()) {
+                    tr("Повторный перевод")
+                } else if text.contains("\"draft\":") {
                     tr("Вычитка")
                 } else {
                     tr("Перевод")
@@ -64,7 +66,9 @@ impl Settings {
                 } else {
                     format!("{step}…")
                 });
-                engine.chat(system, text, cancel)
+                let reply = engine.chat(system, text, cancel)?;
+                interrupted = reply.is_empty().then_some(current.get());
+                Ok(reply)
             },
             |i, _| current.set(i),
         )
@@ -185,9 +189,13 @@ impl Queue<'_> {
                 .read(input, &self.settings.from, self.cancel, |i, n| {
                     notify(format!("{} · {i}/{n}", tr("Чтение")))
                 })?;
-        let (translated, warnings) =
-            self.settings
-                .translate(&pages, self.server, self.cancel, &notify)?;
+        let (translated, warnings) = self.settings.translate(
+            &pages,
+            &mut translate::Checkpoint::default(),
+            self.server,
+            self.cancel,
+            &notify,
+        )?;
         notes.extend(warnings);
         if let Some(layout) = layout {
             notes.extend(self.files.save_bubbles(

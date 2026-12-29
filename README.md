@@ -27,9 +27,9 @@ The clip compares the original and exported PDFs. Actual translation time depend
 
 | Platform | Download | First launch |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.0/FolioLingo-1.1.0-Windows-x64-Setup.exe) | Install and open **FolioLingo** |
-| macOS, Apple Silicon or Intel | [ZIP](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.0/FolioLingo-1.1.0-macOS.zip) | Extract and run `Web.command` |
-| Linux, x64 or ARM64 with glibc | [tar.gz](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.0/FolioLingo-1.1.0-Linux.tar.gz) | Extract and run `sh ./web.sh` |
+| Windows x64 | [Setup.exe](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.1/FolioLingo-1.1.1-Windows-x64-Setup.exe) | Install and open **FolioLingo** |
+| macOS, Apple Silicon or Intel | [ZIP](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.1/FolioLingo-1.1.1-macOS.zip) | Extract and run `Web.command` |
+| Linux, x64 or ARM64 with glibc | [tar.gz](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.1/FolioLingo-1.1.1-Linux.tar.gz) | Extract and run `sh ./web.sh` |
 
 **The first launch needs internet access.** Allow about 3 GB of downloads and 8 GB of free disk space. FolioLingo prepares a private Python environment, installs OCR, downloads llama.cpp and [Qwen3-4B-Instruct-2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) (Q4_K_M, 2.50 GB), and runs a test translation. No account, API key or separate model server is required. Subsequent translations work offline.
 
@@ -40,6 +40,8 @@ Windows includes the native Rust desktop app. All three packages include a local
 1. Open a PDF, CBZ, ZIP, image or folder. Select the source language for scans, then choose the output language.
 2. Check a few pages. Use **Edit text** to correct names, dialogue or line breaks.
 3. Choose **Translate and save PDF**. The app writes a new file next to the original.
+
+If a translation stops, keep the document open and start the translation again. The Windows app resumes at the first unfinished page when the text, languages, glossary and proofreading setting are unchanged. This progress is held in memory for a single open document. Closing the app clears it.
 
 Queue several books, reorder images or combine them into a PDF without translation. Adjust lettering and export again without retranslating the dialogue. For a text-only workflow the CLI accepts plain text, Markdown and OCR JSON.
 

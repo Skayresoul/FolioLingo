@@ -259,3 +259,7 @@ Setup could not finish
 Check your internet connection, free disk space and access to the app folder. Then try again.
 Retry
 Some files are missing or damaged. Extract the entire archive and try again.
+Retrying translation
+Original text kept
+The translator returned no lines. Try translating again.
+Resume from the last completed page

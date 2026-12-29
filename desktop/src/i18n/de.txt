@@ -259,3 +259,7 @@ Einrichtung fehlgeschlagen
 Prüfen Sie Internetverbindung, freien Speicherplatz und Zugriffsrechte für den Programmordner. Versuchen Sie es dann erneut.
 Erneut versuchen
 Dateien fehlen oder sind beschädigt. Entpacken Sie das gesamte Archiv und versuchen Sie es erneut.
+Übersetzung wird erneut versucht
+Originaltext beibehalten
+Der Übersetzer hat keine einzige Zeile zurückgegeben. Versuchen Sie es erneut.
+Ab der letzten fertigen Seite fortsetzen

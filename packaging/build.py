@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DESKTOP = ROOT / "desktop"
 TARGET = "x86_64-pc-windows-msvc"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 NAME = f"FolioLingo-{VERSION}"
 MODULES = (
     "__init__", "assemble", "backend", "balloon_area", "bubble_text", "bubbles",

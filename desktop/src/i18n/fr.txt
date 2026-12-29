@@ -259,3 +259,7 @@ Finalisation de la configuration
 Vérifiez votre connexion, l’espace disque disponible et les droits d’accès au dossier de l’application, puis réessayez.
 Réessayer
 Certains fichiers sont absents ou endommagés. Extrayez toute l’archive et réessayez.
+Nouvelle tentative de traduction
+Texte original conservé
+Le traducteur n’a renvoyé aucune réplique. Relancez la traduction.
+Reprendre à partir de la dernière page terminée

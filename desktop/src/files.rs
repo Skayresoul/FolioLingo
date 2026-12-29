@@ -22,6 +22,18 @@ fn extension(path: &Path) -> String {
         .to_ascii_lowercase()
 }
 
+fn valid_layout(layout: Option<&Value>, pages: &[Page]) -> bool {
+    layout
+        .and_then(|data| data.get("pages"))
+        .and_then(Value::as_array)
+        .is_some_and(|plan| {
+            plan.len() == pages.len()
+                && plan.iter().zip(pages).all(|(item, page)| {
+                    item["number"].as_u64() == Some(page.number as u64) && item["groups"].is_array()
+                })
+        })
+}
+
 fn check(cancelled: &AtomicBool) -> Result<(), String> {
     if cancelled.load(Ordering::Relaxed) {
         Err(tr("Операция отменена.").into())
@@ -161,11 +173,15 @@ impl<'a> Converter<'a> {
             return Ok((pages, vec![], None));
         }
         let path = std::path::absolute(path).map_err(|e| e.to_string())?;
-        self.helper(
+        let (pages, notes, layout) = self.helper(
             json!({"op":"read", "path":path, "source":source, "with_layout":true}),
             cancelled,
             progress,
-        )
+        )?;
+        if (path.is_dir() || extension(&path) != "json") && !valid_layout(layout.as_ref(), &pages) {
+            return Err(tr("Для сохранения нужны разметка страниц и перевод.").into());
+        }
+        Ok((pages, notes, layout))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -477,6 +493,26 @@ mod tests {
         assert_eq!(fs::read_to_string(&output).unwrap(), "Old");
         converter.save(&output, &pages, &running).unwrap();
         assert_eq!(fs::read_to_string(&output).unwrap(), text);
+    }
+
+    #[test]
+    fn illustrated_inputs_require_a_complete_layout_in_page_order() {
+        let pages = [
+            Page {
+                number: 1,
+                text: "Hello".into(),
+            },
+            Page {
+                number: 2,
+                text: String::new(),
+            },
+        ];
+        let mut data = json!({"pages":[{"number":1,"groups":[]},{"number":2,"groups":[]}]});
+        assert!(valid_layout(Some(&data), &pages));
+        assert!(!valid_layout(None, &pages));
+        assert!(!valid_layout(Some(&data), &pages[..1]));
+        data["pages"][1]["number"] = json!(1);
+        assert!(!valid_layout(Some(&data), &pages));
     }
 
     #[test]
