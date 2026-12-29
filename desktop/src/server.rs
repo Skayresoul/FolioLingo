@@ -39,11 +39,17 @@ impl StopHandle {
     }
 }
 
+enum State {
+    Idle,
+    Ready(u16),
+    TimedOut,
+}
+
 pub struct Server {
     root: PathBuf,
     process: StopHandle,
     http: Agent,
-    ready: Option<u16>,
+    state: State,
     authorization: String,
 }
 
@@ -67,13 +73,13 @@ impl Server {
             .max_redirects(0)
             .http_status_as_error(false)
             .timeout_connect(Some(Duration::from_secs(4)))
-            .timeout_global(Some(Duration::from_secs(420)))
+            .timeout_global(Some(Duration::from_secs(180)))
             .build();
         Self {
             root,
             process: StopHandle::default(),
             http: Agent::new_with_config(config),
-            ready: None,
+            state: State::Idle,
             authorization: String::new(),
         }
     }
@@ -163,7 +169,7 @@ impl Server {
     }
 
     pub fn ensure_ready(&mut self, cancelled: &AtomicBool) -> Result<(), String> {
-        self.ready = None;
+        self.state = State::Idle;
         check(cancelled)?;
         let port = match self.process.running_port()? {
             Some(port) => port,
@@ -180,7 +186,7 @@ impl Server {
                 );
             }
             if available {
-                self.ready = Some(port);
+                self.state = State::Ready(port);
                 return Ok(());
             }
             thread::sleep(Duration::from_millis(350));
@@ -196,10 +202,17 @@ impl Server {
         cancelled: &AtomicBool,
     ) -> Result<String, String> {
         check(cancelled)?;
-        let port = self.ready.ok_or(tr("Переводчик ещё не загружен."))?;
+        if matches!(self.state, State::TimedOut) {
+            self.ensure_ready(cancelled)?;
+        }
+        let State::Ready(port) = self.state else {
+            return Err(tr("Переводчик ещё не загружен.").into());
+        };
+        let (format, max_tokens) = translation_options(text);
         let mut payload = json!({
-            "model": "foliolingo", "temperature": 0.1, "max_tokens": 4096,
-            "response_format": translation_format(text),
+            "model": "foliolingo", "temperature": 0.1, "max_tokens": max_tokens,
+            "repeat_penalty": 1.08, "repeat_last_n": 64,
+            "response_format": format,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": text}
@@ -230,6 +243,13 @@ impl Server {
             check(cancelled)?;
             match response? {
                 Reply::Text(text) => return Ok(text),
+                Reply::TimedOut => {
+                    self.process.stop();
+                    self.authorization.clear();
+                    self.state = State::TimedOut;
+                    check(cancelled)?;
+                    return Ok(String::new());
+                }
                 Reply::Status(400 | 422) if payload["response_format"]["type"] == "json_schema" => {
                     payload["response_format"] = json!({"type":"json_object"});
                 }
@@ -249,17 +269,23 @@ impl Server {
     }
 }
 
-fn translation_format(message: &str) -> Value {
+fn translation_options(message: &str) -> (Value, usize) {
     let request = serde_json::from_str::<Value>(message).unwrap_or_default();
     let Some(lines) = request["lines"].as_object().filter(|m| !m.is_empty()) else {
-        return json!({"type":"json_object"});
+        return (json!({"type":"json_object"}), 512);
     };
     let ids: Vec<_> = lines.keys().collect();
+    let chars: usize = lines
+        .values()
+        .filter_map(Value::as_str)
+        .map(|s| s.chars().count())
+        .sum();
+    let max_tokens = (128 + 20 * ids.len() + 3 * chars).clamp(256, 3072);
     let fields: serde_json::Map<_, _> = lines
         .keys()
         .map(|id| (id.clone(), json!({"type":"string","minLength":1})))
         .collect();
-    json!({
+    let format = json!({
         "type": "json_schema",
         "json_schema": {
             "name": "translation", "strict": true,
@@ -270,17 +296,19 @@ fn translation_format(message: &str) -> Value {
                         "type": "object", "properties": fields, "required": ids,
                         "additionalProperties": false
                     },
-                    "uncertain": {"type":"array","items":{"type":"string","enum":ids}}
+                    "uncertain": {"type":"array","maxItems":ids.len(),"items":{"type":"string","enum":ids}}
                 },
                 "required":["lines","uncertain"]
             }
         }
-    })
+    });
+    (format, max_tokens)
 }
 
 enum Reply {
     Text(String),
     Status(u16),
+    TimedOut,
 }
 
 fn advertises_engine(info: &Value) -> bool {
@@ -289,20 +317,66 @@ fn advertises_engine(info: &Value) -> bool {
         .is_some_and(|models| models.iter().any(|model| model["id"] == "foliolingo"))
 }
 
+fn context_overflow(body: &Value) -> bool {
+    let error = &body["error"];
+    let overflow = |value: &Value| {
+        matches!(
+            value.as_str(),
+            Some("exceed_context_size_error" | "context_length_exceeded")
+        )
+    };
+    let message = error["message"]
+        .as_str()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    overflow(&error["type"])
+        || overflow(&error["code"])
+        || message.contains("exceeds the available context size")
+        || message.contains("maximum context length")
+}
+
+fn timed_out(err: &ureq::Error) -> bool {
+    matches!(err, ureq::Error::Timeout(_))
+        || matches!(err, ureq::Error::Io(e) if e.kind() == io::ErrorKind::TimedOut)
+}
+
 fn post(client: &Agent, port: u16, payload: &Value, authorization: &str) -> Result<Reply, String> {
-    let mut response = client
+    let budget = Duration::from_secs(45 + payload["max_tokens"].as_u64().unwrap_or(0) / 8);
+    let timeout = client
+        .config()
+        .timeouts()
+        .global
+        .map_or(budget, |limit| limit.min(budget));
+    let mut response = match client
         .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
         .header("Authorization", authorization)
+        .config()
+        .timeout_global(Some(timeout))
+        .build()
         .send_json(payload)
-        .map_err(|e| format!("{} {e}", tr("Нет ответа от переводчика.")))?;
+    {
+        Ok(response) => response,
+        Err(e) if timed_out(&e) => return Ok(Reply::TimedOut),
+        Err(e) => return Err(format!("{} {e}", tr("Нет ответа от переводчика."))),
+    };
     let status = response.status().as_u16();
-    if status != 200 {
+    if !matches!(status, 200 | 400 | 413 | 422) {
         return Ok(Reply::Status(status));
     }
-    let result = response
-        .body_mut()
-        .read_json::<Value>()
-        .map_err(|_| tr("Некорректный ответ переводчика."))?;
+    let bytes = match response.body_mut().read_to_vec() {
+        Ok(bytes) => bytes,
+        Err(e) if timed_out(&e) => return Ok(Reply::TimedOut),
+        Err(_) if status != 200 => return Ok(Reply::Status(status)),
+        Err(_) => return Err(tr("Некорректный ответ переводчика.").into()),
+    };
+    let result = serde_json::from_slice::<Value>(&bytes);
+    if status != 200 {
+        if result.as_ref().is_ok_and(context_overflow) {
+            return Ok(Reply::Text(String::new()));
+        }
+        return Ok(Reply::Status(status));
+    }
+    let result = result.map_err(|_| tr("Некорректный ответ переводчика."))?;
     completion(&result).map(Reply::Text)
 }
 
@@ -323,7 +397,8 @@ mod tests {
 
     #[test]
     fn generation_requires_each_original_id_without_copying_dialogue() {
-        let formatted = translation_format(r#"{"lines":{"9":"Hello","3":"Goodbye"}}"#);
+        let (formatted, tokens) = translation_options(r#"{"lines":{"9":"Hello","3":"Goodbye"}}"#);
+        assert_eq!(tokens, 256);
         let fields = &formatted["json_schema"]["schema"]["properties"];
         let required = fields["lines"]["required"].as_array().unwrap();
         assert_eq!(required.len(), 2);
@@ -333,7 +408,78 @@ mod tests {
             fields["lines"]["required"]
         );
         assert_eq!(fields["lines"]["additionalProperties"], false);
+        assert_eq!(fields["uncertain"]["maxItems"], 2);
         assert!(!formatted.to_string().contains("Hello"));
+    }
+
+    #[test]
+    fn generation_budget_follows_only_the_requested_dialogue() {
+        let budget = |n: usize| {
+            let message = json!({"lines":{"1":"駅".repeat(n)}, "previous":["a".repeat(900)]});
+            translation_options(&message.to_string()).1
+        };
+        assert_eq!(budget(5), 256);
+        assert!(budget(120) > budget(5));
+        assert_eq!(budget(1600), 3072);
+    }
+
+    #[test]
+    fn only_context_errors_request_a_smaller_batch() {
+        assert!(context_overflow(
+            &json!({"error":{"type":"exceed_context_size_error"}})
+        ));
+        assert!(context_overflow(
+            &json!({"error":{"code":"context_length_exceeded"}})
+        ));
+        assert!(context_overflow(
+            &json!({"error":{"message":"request exceeds the available context size"}})
+        ));
+        assert!(!context_overflow(
+            &json!({"error":{"message":"unsupported json_schema"}})
+        ));
+        assert!(!context_overflow(&json!({"error":{"code":400}})));
+    }
+
+    #[test]
+    fn stalled_chat_releases_its_own_child_and_defers_restart() {
+        const CHILD: &str = "FOLIOLINGO_STALLED_TEST_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            thread::sleep(Duration::from_secs(10));
+            return;
+        }
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let root = tempfile::tempdir().unwrap();
+        let mut server = Server::new(root.path().to_owned());
+        server.http = Agent::new_with_config(
+            Agent::config_builder()
+                .proxy(None)
+                .timeout_global(Some(Duration::from_millis(200)))
+                .build(),
+        );
+        let child = Command::new(std::env::current_exe().unwrap())
+            .arg("stalled_chat_releases_its_own_child_and_defers_restart")
+            .env(CHILD, "1")
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        *server.process.0.lock().unwrap() = Some((child, port));
+        server.state = State::Ready(port);
+        server.authorization = "Bearer synthetic-key".into();
+        let cancelled = AtomicBool::new(false);
+        let text = r#"{"lines":{"1":"Where?"}}"#;
+        assert_eq!(server.chat("", text, &cancelled).unwrap(), "");
+        assert!(matches!(server.state, State::TimedOut));
+        assert!(server.process.0.lock().unwrap().is_none());
+        assert!(server.authorization.is_empty());
+        cancelled.store(true, Ordering::Release);
+        assert!(server.chat("", text, &cancelled).is_err());
+        assert!(matches!(server.state, State::TimedOut));
+        cancelled.store(false, Ordering::Release);
+        let missing = server.chat("", text, &cancelled).unwrap_err();
+        assert!(missing.contains("translation.gguf"));
+        assert!(matches!(server.state, State::Idle));
     }
 
     #[test]
@@ -386,7 +532,9 @@ mod tests {
         let mut server = Server::new(root);
         let cancel = AtomicBool::new(false);
         server.ensure_ready(&cancel).unwrap();
-        let port = server.ready.unwrap();
+        let State::Ready(port) = server.state else {
+            panic!("translation engine did not start");
+        };
         let anonymous = server
             .http
             .get(format!("http://127.0.0.1:{port}/v1/models"))

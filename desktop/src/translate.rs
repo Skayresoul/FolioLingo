@@ -1,4 +1,4 @@
-use crate::Page;
+use crate::{i18n::tr, Page};
 use serde::de::{self, MapAccess, Visitor};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -163,6 +163,7 @@ fn unique_lines<'de, D: de::Deserializer<'de>>(d: D) -> Result<HashMap<String, S
 struct Translation {
     text: String,
     uncertain: bool,
+    original: bool,
 }
 
 fn copied_caption(target: &str, source: &str, draft: &str) -> bool {
@@ -224,6 +225,7 @@ fn parse(raw: &str, lines: &[Line<'_>]) -> Option<Vec<Translation>> {
                     .collect::<Vec<_>>()
                     .join(" "),
                 uncertain: uncertain.contains(&key),
+                original: false,
             })
         })
         .collect()
@@ -232,6 +234,9 @@ fn parse(raw: &str, lines: &[Line<'_>]) -> Option<Vec<Translation>> {
 type Context = Vec<[String; 2]>;
 
 fn remember(context: &mut Context, line: &Line<'_>, result: &Translation) {
+    if result.original {
+        return;
+    }
     context.push([
         prefix(line.text, 130).into(),
         prefix(&result.text, 130).into(),
@@ -293,18 +298,35 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
                     .collect(),
             );
         }
-        let message = data.to_string();
-        let raw = (self.chat)(&system, &message)?;
+        let raw = (self.chat)(&system, &data.to_string())?;
         if let Some(reply) = parse(&raw, lines) {
             return Ok(Some(reply));
+        }
+        if raw.is_empty() && (lines.len() > 1 || draft.is_some()) {
+            return Ok(None);
+        }
+        if lines.len() == 1 && draft.is_none() {
+            data["previous"] = json!([]);
+            data["following"] = json!("");
+            if let Some(fields) = data.as_object_mut() {
+                fields.remove("idioms");
+            }
         }
         let ids = lines.iter().map(|l| l.id.to_string()).collect::<Vec<_>>();
         system.push_str(&format!(
             "\nRequired exact keys under lines: {}",
             json!(ids)
         ));
-        let retry = (self.chat)(&system, &message)?;
-        Ok(parse(&retry, lines))
+        let retry = (self.chat)(&system, &data.to_string())?;
+        let result = parse(&retry, lines);
+        if draft.is_none()
+            && lines.len() == 1
+            && result.is_none()
+            && (raw.trim().is_empty() || retry.trim().is_empty())
+        {
+            return Err(tr("Переводчик не вернул текст.").into());
+        }
+        Ok(result)
     }
 
     fn batch(
@@ -315,18 +337,19 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
     ) -> Result<Vec<Translation>, String> {
         let Some(mut output) = self.request(lines, before, after, None)? else {
             if lines.len() == 1 {
-                return Err(format!(
-                    "Реплика {}. Модель дважды вернула неполный ответ.",
-                    lines[0].id
-                ));
+                return Ok(vec![Translation {
+                    text: lines[0].text.into(),
+                    uncertain: true,
+                    original: true,
+                }]);
             }
             let (left, right) = lines.split_at(lines.len() / 2);
-            let mut context = before.clone();
-            let mut result = self.batch(left, before, prefix(right[0].text, 240))?;
+            let mut context = Context::new();
+            let mut result = self.batch(left, &context, prefix(right[0].text, 120))?;
             for (line, translated) in left.iter().zip(&result) {
                 remember(&mut context, line, translated);
             }
-            result.extend(self.batch(right, &context, after)?);
+            result.extend(self.batch(right, &context, "")?);
             return Ok(result);
         };
         let check: Vec<bool> = output
@@ -364,12 +387,46 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
     }
 }
 
+#[derive(Default)]
+pub struct Checkpoint {
+    input: Vec<Page>,
+    settings: (String, String, String, bool),
+    output: Vec<Page>,
+    warnings: Vec<String>,
+    context: Context,
+    translated: usize,
+    skipped: usize,
+}
+
+impl Checkpoint {
+    pub fn completed(&self) -> usize {
+        self.output.len()
+    }
+}
+
+#[cfg(test)]
 pub fn translate(
     pages: &[Page],
     source: &str,
     target: &str,
     glossary: &str,
     polish: bool,
+    chat: impl FnMut(&str, &str) -> Result<String, String>,
+    progress: impl FnMut(usize, usize),
+) -> Result<(Vec<Page>, Vec<String>), String> {
+    resume(
+        pages,
+        (source, target, glossary, polish),
+        &mut Checkpoint::default(),
+        chat,
+        progress,
+    )
+}
+
+pub fn resume(
+    pages: &[Page],
+    (source, target, glossary, polish): (&str, &str, &str, bool),
+    saved: &mut Checkpoint,
     chat: impl FnMut(&str, &str) -> Result<String, String>,
     mut progress: impl FnMut(usize, usize),
 ) -> Result<(Vec<Page>, Vec<String>), String> {
@@ -395,12 +452,21 @@ pub fn translate(
         polish,
         chat,
     };
-    let mut context = Context::new();
+    let settings = (source.into(), target.into(), glossary.trim().into(), polish);
+    if saved.input != pages || saved.settings != settings {
+        *saved = Checkpoint {
+            input: pages.to_vec(),
+            settings,
+            ..Default::default()
+        };
+    }
+    let mut context = saved.context.clone();
     let mut spacing = spacing::Checker::default();
     let check_spaces = russian(target) && !russian(source);
-    let mut warnings = Vec::new();
-    let mut output = Vec::with_capacity(pages.len());
-    for (index, page) in pages.iter().enumerate() {
+    for (index, page) in pages.iter().enumerate().skip(saved.completed()) {
+        let mut warnings = Vec::new();
+        let mut successful = 0;
+        let mut skipped = 0;
         progress(index + 1, pages.len());
         let number = page.number;
         let original = page.text.as_str();
@@ -415,12 +481,13 @@ pub fn translate(
             let mut chars = 0;
             let count = remaining
                 .iter()
-                .take(24)
+                .take(6)
                 .take_while(|l| {
                     chars += l.text.chars().count();
-                    chars <= 1600
+                    chars <= 650
                 })
-                .count();
+                .count()
+                .max(1);
             let (batch, rest) = remaining.split_at(count);
             remaining = rest;
             let mut after = original[batch.last().unwrap().end()..].trim_start();
@@ -434,7 +501,14 @@ pub fn translate(
                 if check_spaces && line.text != target.text {
                     target.text = spacing.separate(&target.text);
                 }
-                if copied_caption(engine.target, line.text, &target.text) {
+                if target.original {
+                    skipped += 1;
+                    warnings.push(format!(
+                        "Стр. {number}, реплика {} — {}.",
+                        line.id,
+                        tr("Сохранён оригинал")
+                    ));
+                } else if copied_caption(engine.target, line.text, &target.text) {
                     warnings.push(format!(
                         "Стр. {number}, реплика {} — осталась в оригинале.",
                         line.id
@@ -450,6 +524,7 @@ pub fn translate(
                         line.id
                     ));
                 }
+                successful += usize::from(!target.original);
                 result.push_str(&original[pos..line.start]);
                 result.push_str(&target.text);
                 pos = line.end();
@@ -457,12 +532,20 @@ pub fn translate(
             }
         }
         result.push_str(&original[pos..]);
-        output.push(Page {
+        saved.output.push(Page {
             number,
             text: result,
         });
+        saved.context.clone_from(&context);
+        saved.warnings.extend(warnings);
+        saved.translated += successful;
+        saved.skipped += skipped;
     }
-    Ok((output, warnings))
+    let done = std::mem::take(saved);
+    if done.skipped > 0 && done.translated == 0 {
+        return Err(tr("Переводчик не вернул ни одной реплики. Повторите перевод.").into());
+    }
+    Ok((done.output, done.warnings))
 }
 
 #[cfg(test)]
@@ -697,6 +780,233 @@ mod tests {
         .unwrap();
         assert!(calls > 4);
         assert_eq!(out[0].text, text);
+    }
+
+    #[test]
+    fn interrupted_batch_splits_and_a_failed_review_keeps_the_draft() {
+        let mut calls = Vec::new();
+        let (out, notes) = translate(
+            &[page(19, "Morning\nAfternoon"), page(20, "Evening")],
+            "en",
+            "ru",
+            "",
+            true,
+            |_, req| {
+                let data: Value = serde_json::from_str(req).unwrap();
+                let lines = data["lines"].as_object().unwrap();
+                let draft = data.get("draft").is_some();
+                calls.push((lines.len(), draft));
+                if lines.len() > 1 || draft {
+                    return Ok(String::new());
+                }
+                let (key, value) = lines.iter().next().unwrap();
+                let text = match value.as_str().unwrap() {
+                    "Morning" => "Утро",
+                    "Afternoon" => {
+                        assert_eq!(data["previous"][0], json!(["Morning", "Утро"]));
+                        "День"
+                    }
+                    _ => "Вечер",
+                };
+                Ok(json!({"lines":{(key):text}}).to_string())
+            },
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(calls.len(), 7);
+        assert_eq!(calls[0], (2, false));
+        assert_eq!(calls[1], (1, false));
+        assert_eq!(out, [page(19, "Утро\nДень"), page(20, "Вечер")]);
+        assert_eq!(notes.len(), 3);
+    }
+
+    #[test]
+    fn malformed_nonempty_reply_keeps_its_bubble_and_warns() {
+        let mut attempts = 0;
+        let (out, notes) = translate(
+            &[
+                page(18, "first"),
+                page(19, "  lost  \r\nnext"),
+                page(20, "last"),
+            ],
+            "en",
+            "ru",
+            "",
+            false,
+            |_, req| {
+                let data: Value = serde_json::from_str(req).unwrap();
+                if data["lines"]["1"] == "lost" {
+                    attempts += 1;
+                    if attempts == 3 {
+                        assert_eq!(data["previous"], json!([]));
+                        assert_eq!(data["following"], "");
+                    }
+                    if data["lines"]["2"] == "next" {
+                        return Ok(String::new());
+                    }
+                    return Ok("{}".into());
+                }
+                if data["lines"]["2"] == "next" {
+                    assert_eq!(data["previous"], json!([]));
+                    return Ok(json!({"lines":{"2":"Дальше"}}).to_string());
+                }
+                let text = if data["lines"]["1"] == "first" {
+                    "Начало"
+                } else {
+                    "Конец"
+                };
+                Ok(json!({"lines":{"1":text}}).to_string())
+            },
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(attempts, 3);
+        assert_eq!(
+            out,
+            [
+                page(18, "Начало"),
+                page(19, "  lost  \r\nДальше"),
+                page(20, "Конец")
+            ]
+        );
+        assert_eq!(notes.len(), 1);
+        assert!(notes[0].contains("Стр. 19, реплика 1"));
+        assert!(translate(
+            &[page(1, "lost")],
+            "en",
+            "ru",
+            "",
+            false,
+            |_, _| Ok(String::new()),
+            |_, _| {}
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn repeated_interruptions_do_not_publish_a_partial_chapter() {
+        let mut checkpoint = Checkpoint::default();
+        let mut pages: Vec<_> = (1..=88).map(|n| page(n, "First")).collect();
+        pages[18].text = "First\nMissing".into();
+        let opts = ("en", "ru", "", false);
+        let mut attempts = 0;
+        let error = resume(
+            &pages,
+            opts,
+            &mut checkpoint,
+            |_, request| {
+                let data: Value = serde_json::from_str(request).unwrap();
+                if data["lines"]["2"] == "Missing" {
+                    attempts += 1;
+                    return Ok(String::new());
+                }
+                Ok(json!({"lines":{"1":"Раз"}}).to_string())
+            },
+            |_, _| {},
+        )
+        .unwrap_err();
+        assert!(error.contains("19"));
+        assert_eq!(attempts, 3);
+        assert_eq!(checkpoint.completed(), 18);
+        let mut visits = Vec::new();
+        let (out, notes) = resume(
+            &pages,
+            opts,
+            &mut checkpoint,
+            |_, request| {
+                let data: Value = serde_json::from_str(request).unwrap();
+                let mut reply = json!({"lines":{"1":"Раз"}});
+                if data["lines"]["2"] == "Missing" {
+                    reply["lines"]["2"] = json!("Два");
+                }
+                Ok(reply.to_string())
+            },
+            |n, _| visits.push(n),
+        )
+        .unwrap();
+        assert_eq!(visits, (19..=88).collect::<Vec<_>>());
+        assert_eq!(out.len(), 88);
+        assert_eq!(out[18], page(19, "Раз\nДва"));
+        assert_eq!(out[87], page(88, "Раз"));
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn resume_reuses_only_completed_pages_of_the_same_job() {
+        let mut saved = Checkpoint::default();
+        let pages: Vec<_> = (1..=88).map(|n| page(n, "Test")).collect();
+        let opts = ("auto", "ru", "", false);
+        let response = || Ok(json!({"lines":{"1":"Тест"},"uncertain":["1"]}).to_string());
+        let mut count = 0;
+        let error = resume(
+            &pages,
+            opts,
+            &mut saved,
+            |_, _| {
+                count += 1;
+                if count == 19 {
+                    Err("stopped".into())
+                } else {
+                    response()
+                }
+            },
+            |_, _| {},
+        )
+        .unwrap_err();
+        assert!(error.contains("19"));
+        assert_eq!(saved.completed(), 18);
+        let mut visits = vec![];
+        let (out, notes) = resume(
+            &pages,
+            opts,
+            &mut saved,
+            |_, req| {
+                let data: Value = serde_json::from_str(req).unwrap();
+                assert_eq!(data["previous"].as_array().unwrap().len(), 4);
+                response()
+            },
+            |n, _| visits.push(n),
+        )
+        .unwrap();
+        assert_eq!(visits, (19..=88).collect::<Vec<_>>());
+        assert_eq!(out.len(), 88);
+        assert_eq!(notes.len(), 88);
+        assert_eq!(saved.completed(), 0);
+        for (pages_changed, settings) in [
+            (true, opts),
+            (false, ("auto", "ru", "new", false)),
+            (false, ("auto", "ja", "", false)),
+        ] {
+            let mut calls = 0;
+            resume(
+                &pages,
+                opts,
+                &mut saved,
+                |_, _| {
+                    calls += 1;
+                    if calls == 2 {
+                        Err("cancel".into())
+                    } else {
+                        response()
+                    }
+                },
+                |_, _| {},
+            )
+            .unwrap_err();
+            let mut changed = pages.clone();
+            if pages_changed {
+                changed[1].text = "Changed".into();
+            }
+            resume(
+                &changed,
+                settings,
+                &mut saved,
+                |_, _| Err("cancel".into()),
+                |n, _| assert_eq!(n, 1),
+            )
+            .unwrap_err();
+            assert_eq!(saved.completed(), 0);
+        }
     }
 
     #[test]

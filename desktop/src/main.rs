@@ -26,6 +26,10 @@ pub struct Page {
 }
 
 fn project_root() -> PathBuf {
+    #[cfg(test)]
+    if let Some(root) = std::env::var_os("FOLIOLINGO_ENGINE_ROOT") {
+        return PathBuf::from(root);
+    }
     let dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_owned))
@@ -68,6 +72,7 @@ struct SavedPdf {
 
 struct Document {
     source: Vec<Page>,
+    checkpoint: Arc<Mutex<translate::Checkpoint>>,
     result: Vec<Page>,
     path: Option<PathBuf>,
     layout: Option<Arc<Value>>,
@@ -88,6 +93,7 @@ impl Document {
             .collect();
         Self {
             source,
+            checkpoint: Arc::default(),
             result,
             path,
             layout: None,
@@ -137,7 +143,12 @@ impl Document {
 
 enum Work {
     Open(PathBuf, String),
-    Translate(Vec<Page>, jobs::Settings, Option<(PathBuf, Arc<Value>)>),
+    Translate(
+        Vec<Page>,
+        jobs::Settings,
+        Option<(PathBuf, Arc<Value>)>,
+        Arc<Mutex<translate::Checkpoint>>,
+    ),
     Batch(batch::BatchPlan, jobs::Settings),
     Save(PathBuf, Vec<Page>),
     Bubbles {
@@ -187,9 +198,24 @@ impl Work {
             Work::Batch(plan, opts) => {
                 jobs::run(plan, opts, root, server, cancel, notify).map(Output::Finished)
             }
-            Work::Translate(pages, opts, illustrated) => {
+            Work::Translate(pages, opts, illustrated, checkpoint) => {
                 let start = Instant::now();
-                let (pages, mut notes) = opts.translate(&pages, server, cancel, &notify)?;
+                let (pages, mut notes) = {
+                    let mut checkpoint = checkpoint.lock().unwrap_or_else(|e| e.into_inner());
+                    opts.translate(&pages, &mut checkpoint, server, cancel, &notify)
+                        .map_err(|error| {
+                            let count = checkpoint.completed();
+                            if count == 0 {
+                                error
+                            } else {
+                                format!(
+                                    "{error}\n\n{} ({count}/{}).",
+                                    tr("Продолжить с последней готовой страницы"),
+                                    pages.len()
+                                )
+                            }
+                        })?
+                };
                 let pdf = illustrated.map(|(original, layout)| {
                     notify(tr("Сохраняю PDF…").into());
                     jobs::save_illustrated(
@@ -518,8 +544,8 @@ impl App {
                                 self.doc.stale = false;
                                 self.batch_output = None;
                                 self.doc.pdf = None;
-                                let mut all = self.read_notes.clone();
-                                all.extend(notes);
+                                let mut all = notes;
+                                all.extend(self.read_notes.iter().cloned());
                                 match pdf {
                                     Some(Ok(path)) => {
                                         self.doc.pdf = Some(SavedPdf {
@@ -527,7 +553,12 @@ impl App {
                                             lettering: self.lettering,
                                         });
                                         self.editor = false;
-                                        self.status(tr("Перевод сохранён"), all);
+                                        let summary = if all.is_empty() {
+                                            tr("Перевод сохранён")
+                                        } else {
+                                            tr("PDF сохранён · Замечания")
+                                        };
+                                        self.status(summary, all);
                                     }
                                     Some(Err(error)) => {
                                         self.editor = true;
@@ -574,9 +605,11 @@ impl App {
                                 }
                             }
                             Err(e) => {
-                                self.status(tr("Не удалось выполнить операцию"), vec![]);
-                                self.details = e.clone();
-                                self.ui.inform(&e);
+                                let short = e.lines().next().unwrap_or_default();
+                                let status = format!("{} · {short}", tr("Ошибка"));
+                                self.status(&status, vec![]);
+                                self.details = e;
+                                self.ui.inform(&self.details);
                             }
                         }
                     }
@@ -624,6 +657,7 @@ impl App {
             self.doc.source.clone(),
             self.settings(),
             illustrated,
+            Arc::clone(&self.doc.checkpoint),
         ));
     }
     fn reveal(&self, folder: bool) {
@@ -1238,15 +1272,9 @@ fn document_conversion() {
 #[test]
 #[ignore = "requires the local translation service"]
 fn local_model() {
-    use std::{path::Path, sync::atomic::AtomicBool, time::Instant};
     let start = Instant::now();
     let cancel = AtomicBool::new(false);
-    let mut engine = server::Server::new(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .into(),
-    );
+    let mut engine = server::Server::new(project_root());
     engine.ensure_ready(&cancel).unwrap();
     println!("Ready in {:?}", start.elapsed());
     for text in [
