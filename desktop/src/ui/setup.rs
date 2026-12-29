@@ -16,7 +16,7 @@ use std::{
 };
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
-const MARKER: &str = concat!(".venv/.foliolingo-ready-", env!("CARGO_PKG_VERSION"));
+const RUNTIME_MARKER: &str = ".venv/.foliolingo-ready-1.1.0";
 const REQUIRED: &[(&str, u64)] = &[
     (".runtime/cpython-3.12.16-20261215/python.exe", 0),
     (".venv/Scripts/python.exe", 0),
@@ -51,7 +51,7 @@ const REQUIRED: &[(&str, u64)] = &[
 ];
 
 fn valid(root: &Path, files: &[(&str, u64)]) -> bool {
-    let Ok(marker) = fs::read_to_string(root.join(MARKER)) else {
+    let Ok(marker) = fs::read_to_string(root.join(RUNTIME_MARKER)) else {
         return false;
     };
     let path = root.canonicalize().unwrap_or_else(|_| root.to_owned());
@@ -142,7 +142,7 @@ fn launch(root: &Path, tx: mpsc::Sender<Update>, cancel: &AtomicBool) -> io::Res
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if root.join(MARKER).is_file() {
+    if root.join(RUNTIME_MARKER).is_file() {
         command.arg("--repair");
     }
     let mut child = command.spawn()?;
@@ -402,12 +402,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn marker_and_files_must_belong_to_the_current_installation() {
+    fn reuse_1_1_0_runtime_only_in_the_same_folder_with_valid_files() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("Пробная папка");
         fs::create_dir_all(root.join(".venv")).unwrap();
         let required = &[("engine", 4)];
-        let marker = root.join(MARKER);
+        let marker = root.join(".venv/.foliolingo-ready-1.1.0");
         let engine = root.join("engine");
         fs::write(&engine, "data").unwrap();
         assert!(!valid(&root, required));
@@ -487,7 +487,7 @@ mod tests {
         assert!(err.to_string().contains("sample failure"));
         assert!(matches!(rx.try_recv(), Ok(Update::Progress(Step(_, 25)))));
         fs::create_dir_all(root.join(".venv")).unwrap();
-        fs::write(root.join(MARKER), "old").unwrap();
+        fs::write(root.join(RUNTIME_MARKER), "old").unwrap();
         fs::write(
             &script,
             "if ($args[0] -ne '--repair') { exit 8 }\nWrite-Output 'FOLIO verify 100'\nexit 0",
