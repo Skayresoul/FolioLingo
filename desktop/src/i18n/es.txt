@@ -259,3 +259,7 @@ No se pudo completar la configuración
 Comprueba la conexión, el espacio disponible en disco y el acceso a la carpeta de la aplicación. Después vuelve a intentarlo.
 Reintentar
 Faltan archivos o están dañados. Extrae todo el contenido del archivo y vuelve a intentarlo.
+Reintentando la traducción
+Se conservó el texto original
+El traductor no devolvió ninguna línea. Vuelve a traducir.
+Continuar desde la última página completada

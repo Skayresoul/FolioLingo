@@ -259,3 +259,7 @@ Configurazione non riuscita
 Controlla la connessione, lo spazio disponibile su disco e le autorizzazioni per la cartella dell’app. Poi riprova.
 Riprova
 Alcuni file sono mancanti o danneggiati. Estrai l’intero archivio e riprova.
+Nuovo tentativo di traduzione
+Testo originale mantenuto
+Il traduttore non ha restituito nessuna battuta. Riprova a tradurre.
+Riprendi dall’ultima pagina completata
