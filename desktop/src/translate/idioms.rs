@@ -2,6 +2,16 @@ const LIMIT: usize = 3;
 type Rule = (&'static [&'static str], &'static str);
 
 const EN: &[Rule] = &[
+    (&[" wait for me ", " wait for us ", " wait up "],
+     "Wait for me! — «Подожди меня!», wait for us — «Подожди нас!», wait up — «Постой!». Сохрани, кого просят подождать."),
+    (&[" wake up ", " wake me up ", " wake him up ", " wake her up "],
+     "Wake up! — «Проснись!» или «Очнись!». Wake someone up — «разбудить кого-то». Не добавляй обращения, извинения или ругательства."),
+    (&[" welcome home ", " welcome back "],
+     "Welcome home! — приветствие вернувшегося домой «С возвращением!» или «Добро пожаловать домой!». Welcome back! — «С возвращением!»."),
+    (&[" look outside ", " look out ", " look after "],
+     "Look outside — «выгляни наружу», из комнаты — «выгляни в окно». Look out! — «Осторожно!». Look after — «присмотреть за кем-то»."),
+    (&[" in your shoes ", " in my shoes ", " in his shoes ", " in her shoes "],
+     "In someone's shoes о похожей ситуации — «на чьём-то месте». I've been in your shoes — «Мне это знакомо»."),
     (&[" im dead ", " i am dead "],
      "I'm dead — от смеха «я сейчас умру!», при угрозе «мне конец». Dead serious — «совершенно серьёзно»."),
     (&[" im cooked ", " i am cooked ", " were cooked ", " were so cooked ", " we are cooked ", " im so cooked "],
@@ -202,6 +212,23 @@ mod tests {
             assert_eq!(guide.len(), 1);
             assert_eq!(guide, hints("auto", "Русский", b));
         }
+    }
+
+    #[test]
+    fn distinguishes_short_requests_and_phrasal_verbs() {
+        for (line, meaning) in [
+            ("Please wait for us!", "Подожди нас"),
+            ("WAIT UP!", "Постой"),
+            ("Wake her up, please.", "разбудить"),
+            ("Welcome back!", "С возвращением"),
+            ("Look after them.", "присмотреть"),
+            ("I was in his shoes.", "месте"),
+        ] {
+            let guide = hints("auto", "ru", line);
+            assert!(guide.iter().any(|note| note.contains(meaning)), "{line}");
+        }
+        assert!(hints("auto", "ru", "A wake upstream").is_empty());
+        assert!(hints("auto", "ru", "Wait for medicine").is_empty());
     }
 
     #[test]
