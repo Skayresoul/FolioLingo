@@ -1,10 +1,10 @@
-# Install FolioLingo 1.1.0
+# Install FolioLingo 1.1.1
 
 Use a writable folder, a 64-bit system and an internet connection for the first launch. Allow about 3 GB of downloads and 8 GB of free disk space. Keep extra space for books, output files and any previous installation. We recommend 8 GB of RAM or more for the local model. Translation speed depends on the processor and available memory.
 
 ## Windows x64
 
-1. Run `FolioLingo-1.1.0-Windows-x64-Setup.exe` on Windows 10 (1809 or later) or Windows 11. The default folder is `%LOCALAPPDATA%\Programs\FolioLingo`.
+1. Run `FolioLingo-1.1.1-Windows-x64-Setup.exe` on Windows 10 (1809 or later) or Windows 11. The default folder is `%LOCALAPPDATA%\Programs\FolioLingo`.
 2. Open FolioLingo at the end of installation or from the Start menu. Watch the progress in the setup window. If a download stops, retry after reconnecting.
 3. Open a book, choose the translation language and save a new PDF. Keep the original for comparison.
 
@@ -33,9 +33,11 @@ sh ./cli.sh --from ja --to en --text "駅はどこですか？" --fast
 - A local llama.cpp engine and the Qwen3-4B-Instruct-2507 Q4_K_M model. The model alone is 2,497,281,120 bytes. Setup verifies its SHA-256 and checks that the engine can answer a translation request.
 - Where supported, tesserocr and 24 Tesseract language and vertical writing packs. If this optional step fails, RapidOCR remains available with more limited language coverage. Install appropriate system fonts if characters appear as empty boxes.
 
-Setup downloads from GitHub and its file hosts, PyPI and Hugging Face. Keep these sites accessible during setup. The managed files are under `.runtime`, `.venv`, `bin/llama` and `models` in the application folder. Translations run on your device and require no API key. See [notices](https://github.com/Skayresoul/FolioLingo/blob/v1.1.0/NOTICE.md).
+Setup downloads from GitHub and its file hosts, PyPI and Hugging Face. Keep these sites accessible during setup. The managed files are under `.runtime`, `.venv`, `bin/llama` and `models` in the application folder. Translations run on your device and require no API key. See [notices](https://github.com/Skayresoul/FolioLingo/blob/v1.1.1/NOTICE.md).
 
 ## Repair or upgrade
+
+To update from 1.1.0 on Windows, close FolioLingo and run the new installer in the same folder. Version 1.1.1 reuses the existing runtime, OCR packs and local model when the installation is complete.
 
 Close the app before running a repair. From a terminal in the application folder, use these commands.
 
