@@ -16,12 +16,14 @@ ENV = ROOT / ".venv"
 PY = ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 SITE = ENV / ("Lib/site-packages" if os.name == "nt" else "lib/python3.12/site-packages")
 REQUIREMENTS = ROOT / "requirements-manga.txt"
-READY = ENV / ".foliolingo-ready-1.1.0"
+MODELS = json.loads((HERE / "models.json").read_text("utf-8"))
+WEIGHTS = MODELS["windows" if os.name == "nt" else "portable"]
+READY = ENV / WEIGHTS["marker"]
 DEPS = ENV / ".foliolingo-deps-1.1.0"
 RAPID = SITE / "rapidocr_onnxruntime" / "models"
 LLAMA = ROOT / "bin" / "llama"
 ENGINE = LLAMA / ("llama-server.exe" if os.name == "nt" else "llama-server")
-MODEL = ROOT / "models" / "translation.gguf"
+MODEL = ROOT / "models" / WEIGHTS["file"]
 
 
 def run(*args):
@@ -65,7 +67,7 @@ def engine_present():
     except (KeyError, TypeError, ValueError):
         return False
     return (isinstance(files, dict) and ENGINE.name in files
-            and sized(MODEL, 2497281120)
+            and sized(MODEL, WEIGHTS["bytes"])
             and all(Path(name).name == name and sized(LLAMA / name) for name in files))
 
 

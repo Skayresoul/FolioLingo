@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DESKTOP = ROOT / "desktop"
 TARGET = "x86_64-pc-windows-msvc"
-VERSION = "1.1.1"
+VERSION = "1.1.3"
 NAME = f"FolioLingo-{VERSION}"
 MODULES = (
     "__init__", "assemble", "backend", "balloon_area", "bubble_text", "bubbles",
@@ -45,7 +45,7 @@ def payload(dest, platform):
     for f in ("LICENSE", "LICENSE.md", "LICENSE.txt"):
         if (ROOT / f).is_file():
             copy(ROOT / f, dest / f)
-    for f in ("bootstrap.py", "launch.py", "engine.py", "ocr_setup.py"):
+    for f in ("bootstrap.py", "launch.py", "engine.py", "models.json", "ocr_setup.py"):
         copy(HERE / f, dest / "packaging" / f)
     if platform == "Windows":
         copy(HERE / "setup.ps1", dest / "packaging/setup.ps1")

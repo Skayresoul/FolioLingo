@@ -26,8 +26,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [CustomMessages]
-en.FirstRun=Open FolioLingo and download the components needed for first use (about 3 GB)
-ru.FirstRun=Открыть FolioLingo и загрузить компоненты для первого запуска (около 3 ГБ)
+en.FirstRun=Open FolioLingo and download Hy-MT3-7B and other components (about 6 GB)
+ru.FirstRun=Открыть FolioLingo и загрузить Hy-MT3-7B и другие компоненты (около 6 ГБ)
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
