@@ -16,7 +16,7 @@ use std::{
 };
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
-const RUNTIME_MARKER: &str = ".venv/.foliolingo-ready-1.1.0";
+const RUNTIME_MARKER: &str = ".venv/.foliolingo-ready-hy-mt3-7b-q4-k-m";
 const REQUIRED: &[(&str, u64)] = &[
     (".runtime/cpython-3.12.16-20261215/python.exe", 0),
     (".venv/Scripts/python.exe", 0),
@@ -47,7 +47,7 @@ const REQUIRED: &[(&str, u64)] = &[
     ("bin/llama/llama-common.dll", 0),
     ("bin/llama/mtmd.dll", 0),
     ("bin/llama/libomp.dll", 0),
-    ("models/translation.gguf", 2_497_281_120),
+    ("models/Hy-MT3-7B-Q4_K_M.gguf", 5_145_531_232),
 ];
 
 fn valid(root: &Path, files: &[(&str, u64)]) -> bool {
@@ -268,7 +268,7 @@ impl Setup {
                 SendMessageW(bar, PBM_SETPOS, self.step.1 as usize, 0);
             }
             label(HEADING, &heading);
-            label(INFO,tr("Local LLM · Для первой установки нужно загрузить несколько гигабайт. После этого переводчик работает без интернета."));
+            label(INFO,tr("Local LLM · Загрузка Hy-MT3-7B и других компонентов — около 6 ГБ. Затем можно переводить без интернета."));
         }
         SetWindowTextW(hwnd, wide(tr("Подготовка FolioLingo")).as_ptr());
     }
@@ -402,14 +402,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reuse_1_1_0_runtime_only_in_the_same_folder_with_valid_files() {
+    fn reuse_verified_hy_mt3_only_in_the_same_folder_with_valid_files() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("Пробная папка");
         fs::create_dir_all(root.join(".venv")).unwrap();
         let required = &[("engine", 4)];
-        let marker = root.join(".venv/.foliolingo-ready-1.1.0");
+        let marker = root.join(RUNTIME_MARKER);
         let engine = root.join("engine");
         fs::write(&engine, "data").unwrap();
+        fs::write(
+            root.join(".venv/.foliolingo-ready-1.1.0"),
+            root.to_string_lossy().as_bytes(),
+        )
+        .unwrap();
         assert!(!valid(&root, required));
         fs::write(&marker, "another root").unwrap();
         assert!(!valid(&root, required));
@@ -452,6 +457,7 @@ mod tests {
                 state.render(hwnd);
                 assert_eq!(title(hwnd), tr("Подготовка FolioLingo"));
                 assert!(title(GetDlgItem(hwnd, INFO)).contains("Local LLM"));
+                assert!(title(GetDlgItem(hwnd, INFO)).contains("Hy-MT3-7B"));
                 assert!(title(GetDlgItem(hwnd, HEADING)).contains("42%"));
                 assert_eq!(SendDlgItemMessageW(hwnd, BAR, PBM_GETPOS, 0, 0), 42);
                 assert!(visible(hwnd, BAR) && !visible(hwnd, IDOK));
