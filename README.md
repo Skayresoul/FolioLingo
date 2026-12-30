@@ -25,11 +25,11 @@ The clip compares the original and exported PDFs. Actual translation time depend
 
 ## Get started
 
-| Platform | Public downloads (1.1.5) | First launch |
+| Platform | Public downloads (1.1.6) | First launch |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.5/FolioLingo-1.1.5-Windows-x64-Setup.exe) | Install and open **FolioLingo** |
-| macOS, Apple Silicon or Intel | [ZIP](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.5/FolioLingo-1.1.5-macOS.zip) | Extract and run `Web.command` |
-| Linux, x64 or ARM64 with glibc | [tar.gz](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.5/FolioLingo-1.1.5-Linux.tar.gz) | Extract and run `sh ./web.sh` |
+| Windows x64 | [Setup.exe](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.6/FolioLingo-1.1.6-Windows-x64-Setup.exe) | Install and open **FolioLingo** |
+| macOS, Apple Silicon or Intel | [ZIP](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.6/FolioLingo-1.1.6-macOS.zip) | Extract and run `Web.command` |
+| Linux, x64 or ARM64 with glibc | [tar.gz](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.6/FolioLingo-1.1.6-Linux.tar.gz) | Extract and run `sh ./web.sh` |
 
 **The first launch needs internet access.** FolioLingo prepares a private Python environment, installs OCR and llama.cpp, verifies the model and runs a test translation. Subsequent translations work offline without an account, API key or separate model server.
 
@@ -37,6 +37,12 @@ The clip compares the original and exported PDFs. Actual translation time depend
 - **macOS and Linux** use [Qwen3-4B-Instruct-2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) Q4_K_M (2.50 GB). Allow about 3 GB of downloads and 8 GB of free disk space.
 
 Windows includes the native Rust desktop app. All three packages include a local web interface and a CLI. The macOS and Linux archives are experimental. See the [setup and recovery guide](packaging/INSTALL.md) for system requirements and upgrade notes.
+
+## Changes in 1.1.6
+
+Scanned captions now check for stray marks beside wrapped words. For multi-line dialogue, the layout can follow a balloon even when a sound effect interrupts its border. Italic letters get space for strokes that extend past the last character. The Windows translator also checks suspicious digits in Russian words and uses context for more English idioms.
+
+Reopen the original scan to run the updated recognition and export a fresh PDF. Previous exports stay unchanged.
 
 ## Changes in 1.1.5
 
