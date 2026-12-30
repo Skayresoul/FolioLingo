@@ -15,12 +15,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DESKTOP = ROOT / "desktop"
 TARGET = "x86_64-pc-windows-msvc"
-VERSION = "1.1.3"
+VERSION = "1.1.5"
 NAME = f"FolioLingo-{VERSION}"
 MODULES = (
     "__init__", "assemble", "backend", "balloon_area", "bubble_text", "bubbles",
     "cli", "desktop_worker", "detect", "formats", "layout", "lettering",
     "ocr_packs", "source", "tesseract", "translate", "web_languages",
+    "auto_ocr", "hangul", "language_hint", "script_scan", "vertical_ocr",
 )
 
 
@@ -50,6 +51,8 @@ def payload(dest, platform):
     if platform == "Windows":
         copy(HERE / "setup.ps1", dest / "packaging/setup.ps1")
     copy(HERE / "INSTALL.md", dest / "INSTALL.md")
+    weights = Path("manga_translator/script_weights.npz")
+    copy(ROOT / weights, dest / weights)
     for module in MODULES:
         f = Path("manga_translator") / f"{module}.py"
         copy(ROOT / f, dest / f)

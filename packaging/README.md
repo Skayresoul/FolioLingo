@@ -17,3 +17,7 @@ The --extract-test build omits uninstall registration and shortcuts. It has a TE
     /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /TASKS="" /DIR="C:\path\to\empty\test-folder"
 
 Verify the installed files against the release tree, then run the checks from INSTALL.md. Test the scripts on each target OS before claiming platform support. Only publish production builds made with --all, --portable or --windows.
+
+## Script identification
+
+The archives include `manga_translator/script_weights.npz`. To regenerate the linear classifier on a Windows development system, run `python packaging/train_script.py` with NumPy, OpenCV and Pillow installed. The script uses locally installed fonts and a fixed seed to typeset random strings for nine writing systems. Only numeric coefficients are packaged. The reader can still transcribe without the classifier when the file is missing. Script scores are routing hints for OCR.

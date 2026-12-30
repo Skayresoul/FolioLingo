@@ -1,4 +1,4 @@
-# Install FolioLingo 1.1.3
+# Install FolioLingo 1.1.5
 
 Use a writable folder, a 64-bit system and an internet connection for the first launch. Keep extra space for books, output files and any previous installation. Translation speed depends on the processor and available memory.
 
@@ -9,7 +9,7 @@ Use a writable folder, a 64-bit system and an internet connection for the first 
 
 ## Windows x64
 
-1. Run `FolioLingo-1.1.3-Windows-x64-Setup.exe` on Windows 10 (1809 or later) or Windows 11. The default folder is `%LOCALAPPDATA%\Programs\FolioLingo`.
+1. Run `FolioLingo-1.1.5-Windows-x64-Setup.exe` on Windows 10 (1809 or later) or Windows 11. The default folder is `%LOCALAPPDATA%\Programs\FolioLingo`.
 2. Open FolioLingo at the end of installation or from the Start menu. Watch the progress in the setup window. If a download stops, retry after reconnecting.
 3. Open a book, choose the translation language and save a new PDF. Keep the original for comparison.
 
@@ -23,7 +23,7 @@ Before the first launch, copy the [pinned Tencent file](https://huggingface.co/t
 
 Setup installs and tests the CPU engine in `bin\llama`. To use CUDA in the desktop app, place a compatible Windows x64 CUDA build of llama.cpp and its matching DLLs in `bin\llama-cuda`. The app checks for `llama-server.exe` and `ggml-cuda.dll` there. Setup never downloads a CUDA build. Set `FOLIOLINGO_CPU_ONLY=1` before launching to force CPU use.
 
-If the local CUDA engine fails, the app can switch to CPU for the rest of the session. Restart the app to try CUDA again. The desktop app uses three CPU threads, one slot and a 4,096-token context. It pauses for up to three seconds between requests.
+If the local CUDA engine fails, the app can switch to CPU for the rest of the session. Restart the app to try CUDA again. The desktop app uses three CPU threads, one slot and a 4,096-token context. Windows limits the prompt cache to 256 MiB in addition to model and working memory. A compatible CUDA engine automatically adjusts the number of layers on the GPU to the available memory. The desktop app releases the model before rendering an individual book. It pauses for up to three seconds between requests.
 
 ### Recover an interrupted book on Windows
 
@@ -58,7 +58,9 @@ Setup downloads from GitHub and its file hosts, PyPI and Hugging Face. Keep thes
 
 ## Repair or upgrade
 
-To update from 1.1.0, 1.1.1 or 1.1.2 on Windows, close FolioLingo and run the new installer in the same folder. Version 1.1.3 reuses a healthy Python environment, OCR packs and CPU engine. It downloads and verifies Hy-MT3 separately and leaves the old `models\translation.gguf` in place. macOS and Linux continue to use `models/translation.gguf`.
+With **Detect language**, the reader checks each line locally. A small script classifier is bundled. The optional OCR packs enable alternative readings for ambiguous regions and vertical text. The Windows app shows the page language and confidence when available. If the hint is missing or the reading looks wrong, select the original language and reopen the file.
+
+To update from 1.1.0, 1.1.1, 1.1.2, 1.1.3 or 1.1.4 on Windows, close FolioLingo and run the new installer in the same folder. Version 1.1.5 reuses a healthy Python environment, OCR packs and CPU engine. It downloads and verifies Hy-MT3 separately and leaves the old `models\translation.gguf` in place. macOS and Linux continue to use `models/translation.gguf`.
 
 Close the app before running a repair. From a terminal in the application folder, use these commands.
 
