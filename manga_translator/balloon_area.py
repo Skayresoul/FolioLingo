@@ -120,7 +120,7 @@ def _paper(pixels, allowed, nearby, bounds, unit, color):
         return None
     return (*safe, ink, color)
 
-def _outlined(pixels, allowed, nearby, unit):
+def _outlined(pixels, allowed, nearby, unit, *, stacked=False):
 
     gray = cv2.cvtColor(pixels, cv2.COLOR_RGB2GRAY)
     dark = (gray < 128).astype(np.uint8)
@@ -139,6 +139,8 @@ def _outlined(pixels, allowed, nearby, unit):
                 & (solid >= .20 * area)
                 & (x > 0) & (y > 0) & (x+w < gray.shape[1]) & (y+h < gray.shape[0])
                 & (np.minimum(w, h) < 1.65 * unit))
+    if stacked:
+        selected &= h < 1.85 * unit
     selected[0] = False
 
     if (not np.any(selected & (np.maximum(w, h) > .32 * unit))
@@ -150,8 +152,34 @@ def _outlined(pixels, allowed, nearby, unit):
     mask = ink | (_grow(ink, radius) & bright)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     mask = _grow(mask, max(1, min(3, round(.045 * unit))))
-    mask[nearby != 0] = 0
+    mask[(nearby != 0) | ((core != 0) & (ink == 0))] = 0
     return mask
+
+def _stacked(group):
+    boxes = group["boxes"]
+    return (len(boxes) >= 3 and not group.get("quad")
+            and sum(r-x > 1.4*(b-y) for x, y, r, b in boxes) >= .75 * len(boxes))
+
+
+def _enclosure(light, bounds, radius, stacked):
+    x, y, r, b = bounds
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (radius*2+1,)*2)
+    opened = cv2.morphologyEx(light, cv2.MORPH_OPEN, kernel)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(opened)
+    core = labels[y:b, x:r]
+    counts = np.bincount(core.ravel())
+    label = counts.argmax()
+    if not label or counts[label] < .82 * core.size:
+        return None
+    u, v, width, height, mass = map(int, stats[label])
+    fill = mass / (width * height)
+    compact = stacked and .58 < fill < .87 and counts[label] >= .9 * core.size
+    if (u == 0 or v == 0 or u+width == light.shape[1] or v+height == light.shape[0]
+            or mass < (1.02 if compact else 1.22) * core.size or not .42 < fill < .925):
+        return None
+    free = (labels[v:v+height, u:u+width] == label).astype(np.uint8)
+    return u, v, free
+
 
 def _inside_balloon(rgb, group, reserved, area):
 
@@ -169,22 +197,18 @@ def _inside_balloon(rgb, group, reserved, area):
     h, w = area.mask.shape
     light[ay:ay+h, ax:ax+w] |= area.mask
     radius = max(1, min(5, round(unit * .085)))
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (radius*2+1,)*2)
-    light = cv2.morphologyEx(light, cv2.MORPH_OPEN, kernel)
-    _, labels, stats, _ = cv2.connectedComponentsWithStats(light)
-    core = labels[y-top:b-top, x-left:r-left]
-    counts = np.bincount(core.ravel())
-    label = counts.argmax()
-    if not label or counts[label] < .82 * core.size:
+    bounds = (x-left, y-top, r-left, b-top)
+    stacked = _stacked(group)
+    found = _enclosure(light, bounds, radius, stacked)
+    if found is None and stacked:
+        # A white stroke around a sound effect can cut through the balloon edge.
+        # Bridge small gaps on the layout mask only, never on the artwork.
+        found = _enclosure(light, bounds, min(26, max(3, round(.60 * unit))), stacked)
+    if found is None:
         return area
-    u, v, width, height, mass = map(int, stats[label])
-    if (u == 0 or v == 0 or u+width == gray.shape[1] or v+height == gray.shape[0]
-            or mass < 1.22 * core.size or not .42 < mass/(width*height) < .925):
-
-        return area
-    crop = np.s_[v:v+height, u:u+width]
-    free = (labels[crop] == label).astype(np.uint8)
-    if np.median(gray[crop][free != 0]) < 128:
+    u, v, free = found
+    height, width = free.shape
+    if np.median(gray[v:v+height, u:u+width][free != 0]) < 128:
         return area
 
     span = max(1, min(7, round(.15 * unit)))
@@ -203,14 +227,16 @@ def _inside_balloon(rgb, group, reserved, area):
 
     score = 0.
     best = None
-    for offset in (0, -.45, .45, -.9, .9):
-        mx = cx + round(unit * offset)
+    centers = [cx + round(unit * offset) for offset in (0, -.45, .45, -.9, .9)]
+    if stacked and abs(width // 2 - cx) <= unit:
+        centers.append(width // 2)
+    for mx in dict.fromkeys(centers):
         safe = _safe_area(free, mx, cy, unit)
         if safe is None:
             continue
         rect, widths = safe
         value = min(rect.width, r-x+2*unit) * min(rect.height, b-y+2*unit)
-        value /= 1 + .15 * abs(offset)
+        value /= 1 + (.05 if stacked else .15) * abs(mx-cx) / unit
         if value > score:
             score, best = value, (rect, widths)
     if best is None:
@@ -281,7 +307,8 @@ def region(rgb, group, reserved):
     rect, _ = safe
     rect += (left, top, left, top)
     for inverse in (False, True):
-        mask = _outlined(255-pixels if inverse else pixels, allowed, nearby, unit)
+        mask = _outlined(255-pixels if inverse else pixels, allowed, nearby, unit,
+                         stacked=_stacked(group))
         if mask is not None:
             color = np.full(3, 0 if inverse else 255, np.int32)
             area = Area(rect, unit, (left, top), pixels, mask, color, outline=True, keyline=True)

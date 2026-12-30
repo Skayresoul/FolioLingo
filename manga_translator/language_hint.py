@@ -10,7 +10,7 @@ _WORDS = {
     "en": ("a about again an and are at back be but bye can come could did do does don't down for from get go "
            "good has have he hello help her here hey him how i if in is it just know look love me morning my "
            "night no not now of off on only or out please really right see she so sorry stop take tell thank "
-           "thanks that the then there they think this time to up us wait want we well what when where who why "
+           "thanks that the then there these they think this those time to up us wait want we well what when where who why "
            "will with work would yes you your"),
     "de": ("aber als am auch auf aus bin bist bitte danke das dein dem den der die dir doch du ein eine er es "
            "euch für geht guten habe habt hallo hat hier ich im in ist ja kann kein komm mein mit nein nicht "
