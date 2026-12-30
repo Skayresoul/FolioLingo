@@ -1,14 +1,12 @@
 import io
 import json
-import sys
 import zipfile
-from types import SimpleNamespace
 
 import pymupdf as pdf
 import pytest
 from PIL import Image
 
-from manga_translator import detect
+from manga_translator import detect, tesseract
 from manga_translator.formats import Book
 from manga_translator.source import read_source
 
@@ -89,8 +87,8 @@ def test_local_ocr_only_for_scans_and_selected_pages(tmp_path, fmt, monkeypatch)
         return [dict(lines[0], text="Bonjour")]
 
     monkeypatch.setattr(detect, "detect_lines", local_detect)
-    monkeypatch.setitem(sys.modules, "manga_translator.tesseract",
-                        SimpleNamespace(recognize_lines=local_recognize))
+    monkeypatch.setattr(tesseract, "available_languages", lambda: ["fra"])
+    monkeypatch.setattr(tesseract, "recognize_lines", local_recognize)
     initial = [(1, "Layer")] if fmt == "pdf" else []
     n = len(initial) + 1
     assert read_source(source, max_side=160) == initial + [(n, "Hello")]

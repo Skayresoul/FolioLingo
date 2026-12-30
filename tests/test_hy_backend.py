@@ -57,7 +57,7 @@ def test_server_launch(monkeypatch, windows, missing_cuda_file, cpu_only, gpu):
                "-np": "1", "-c": "4096" if windows else "8192"}
     if windows:
         assert kwargs["creationflags"] & 0x4000
-        options.update({"-ngl": "99" if gpu else "0", "-t": "3", "-tb": "3", "--prio": "-1",
+        options.update({"-ngl": "auto" if gpu else "0", "--cache-ram": "256", "-t": "3", "-tb": "3", "--prio": "-1",
                         "--poll": "0", "--poll-batch": "0", "-fa": "on", "-b": "256",
                         "-ub": "128", "--reasoning": "off", "--chat-template-kwargs": '{"enable_thinking":false}'})
     else:

@@ -108,6 +108,44 @@ def test_balloon_prefers_sentence_break_over_detached_negation():
         assert not lines[0].endswith(" Не")
         assert "Не тот" in page.get_text()
 
+@pytest.mark.parametrize("profile", [False, True])
+@pytest.mark.parametrize("roomy", [True, False])
+def test_keep_prepositions_with_words_without_shrinking_or_overflow(profile, roomy):
+    from manga_translator.bubble_text import _font
+
+    font = _font(False)
+    size = 18
+    width = max(font.text_length(s, fontsize=size) for s in ("Пойдём со", "мной в парк?"))
+    width = (width + .25 * size) / .99
+    height = (font.ascender - font.descender + (2.6 if roomy else 1.4)) * size
+    rect = fitz.Rect(20, 30, 20 + width, 30 + height)
+    with fitz.open() as doc:
+        page = doc.new_page()
+        widths = [width] * int(height / 2) if profile else None
+        assert draw_text(page, rect, "Пойдём со мной в парк?", max_size=size, widths=widths) == size
+        lines = page.get_text().splitlines()
+        if roomy:
+            assert lines == ["Пойдём", "со мной", "в парк?"]
+        else:
+            assert len(lines) == 2
+            assert " ".join(lines) == "Пойдём со мной в парк?"
+        assert rect.contains(_painted_bounds(page))
+
+def test_particle_stays_with_the_previous_word_in_a_rectangular_caption():
+    from manga_translator.bubble_text import _font
+
+    size = 18
+    width = max(_font(False).text_length(s, fontsize=size) for s in ("Думаю, ты", "бы понял."))
+    rect = fitz.Rect(20, 30, 20 + (width + .25 * size) / .99, 150)
+    with fitz.open() as doc:
+        page = doc.new_page()
+        assert draw_text(page, rect, "Думаю, ты бы понял.", max_size=size) == size
+        lines = page.get_text().splitlines()
+        assert "ты бы" in page.get_text()
+        assert " ".join(lines) == "Думаю, ты бы понял."
+        assert all(len(line) > 2 for line in lines)
+        assert rect.contains(_painted_bounds(page))
+
 def test_wide_middle_of_balloon_can_hold_longer_words():
 
     rect = fitz.Rect(75, 45, 145, 175)
