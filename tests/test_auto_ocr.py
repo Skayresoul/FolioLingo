@@ -64,6 +64,17 @@ def test_script_disagreement_needs_more_than_a_small_score_gain():
     assert auto_ocr._choose(row, [("kor", line("0 / -", .98))]) == row
 
 
+def test_two_matching_latin_reads_resist_an_unsupported_script_switch():
+    raw = line("THESE", .76, ("cyrillic", .60))
+    refined = dict(raw, confidence=.82)
+    alternatives = [("ukr", line("ТНЕЗЕ", .90))]
+    assert auto_ocr._choose(refined, alternatives, raw) == refined
+    assert auto_ocr._choose(refined, alternatives, refined)["text"] == "ТНЕЗЕ"
+    # A recognized Cyrillic word remains eligible even after agreement.
+    raw = line("CTO", .75, ("cyrillic", .68))
+    assert auto_ocr._choose(dict(raw, confidence=.81), [("rus", line("ЧТО", .91))], raw)["text"] == "ЧТО"
+
+
 def test_failing_or_missing_packs_preserve_reading(monkeypatch):
     rows = [line("Good morning", .9)]
     monkeypatch.setattr(tess, "available_languages", lambda: [])

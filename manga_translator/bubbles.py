@@ -11,7 +11,7 @@ import pymupdf as pdf
 
 from .assemble import append_scan
 from .balloon_area import Area, region
-from .bubble_text import draw_text
+from .bubble_text import draw_text, repair_split_ending
 from .formats import Book
 from .layout import check_stamp
 
@@ -81,6 +81,11 @@ def _cover(layer, area: Area, *, overlay=True):
         pixels, gaps = area.pixels[crop], mask[crop]
         if area.keyline:
             pixels, gaps = pixels.copy(), gaps.copy()
+            if not area.outline and not area.dark and area.widths is not None:
+                # Dark contours are poor samples for filling a light balloon.
+                # Only the original ink mask is composited onto the page.
+                dark = cv2.cvtColor(pixels, cv2.COLOR_RGB2GRAY) < 110
+                gaps[dark] = 1
             _continue_flat_colors(pixels.swapaxes(0, 1), gaps.T)
             _continue_flat_colors(pixels, gaps)
         repaired = cv2.inpaint(pixels, gaps, radius, cv2.INPAINT_NS)
@@ -179,6 +184,7 @@ def _compose(layers, rgb, data, rows, note, *, font="comic", scale=1.0, language
     for idx,(group, text) in enumerate(zip(groups,rows)):
         if not text or text == group["source"].strip():
             continue
+        text = repair_split_ending(text, group["source"])
         other = occupied[:idx] + occupied[idx+1:]
         area = region(rgb, group, other)
         label = f"Стр. {number}, реплика {idx+1}"

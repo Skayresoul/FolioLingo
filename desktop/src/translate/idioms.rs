@@ -54,6 +54,8 @@ const EN: &[Rule] = &[
      "At second glance — «присмотревшись». Without a second glance — «даже не оглянувшись». Not worth a second glance — «даже смотреть не стоит»."),
     (&[" nice view "],
      "Nice view — о пейзаже «Красивый вид», при поддразнивании «Вид что надо!»."),
+    (&[" music to my ears ", " music to our ears ", " treat for my ears ", " treat for the ears ", " treat for our ears "],
+     "Music to my ears или a treat for the ears — о звуке «просто заслушаешься», «музыка для ушей», о новости «как приятно это слышать»."),
     (&[" sick "],
      "Sick как одобрение трюка или вещи — «Круто!», как отвращение — «Мерзость!». О болезни — «болен» или «плохо»."),
     (&[" nailed it ", " nailed that "], "Nailed it! — «Получилось!» или похвала «Здорово вышло!»"),
@@ -220,6 +222,13 @@ pub(super) fn scene_hint(
         return None;
     }
     let line = english(text).0;
+    if (line.contains(" satisfying ") || line.contains(" satisfy ing "))
+        && [" sound ", " sounds ", " click ", " melody ", " ears "]
+            .iter()
+            .any(|key| line.contains(key))
+    {
+        return Some("Satisfying о звуке — «приятный», «как же приятно звучит». Передай удовольствие короткой живой фразой.");
+    }
     if matches!(
         line.as_str(),
         " youd better " | " you had better " | " you better "
@@ -347,6 +356,17 @@ pub(super) fn hints(source: &str, target: &str, text: &str) -> Vec<&'static str>
 #[cfg(test)]
 mod tests {
     use super::{hints, scene_hint, wordplay};
+
+    #[test]
+    fn natural_sensory_idioms_and_wrapped_adjectives() {
+        let hint = scene_hint("auto", "That click is so satisfy-ing!", "", "").unwrap();
+        assert!(hint.contains("приятно звучит"));
+        assert!(scene_hint("en", "A satisfying meal.", "", "").is_none());
+        assert!(scene_hint("en", "Satisfying the requirements.", "", "").is_none());
+        for line in ["Music to my ears!", "A treat for the ears."] {
+            assert!(hints("en", "ru", line)[0].contains("заслушаешься"));
+        }
+    }
 
     #[test]
     fn detects_a_literal_echo_in_the_same_scene() {

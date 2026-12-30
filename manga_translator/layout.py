@@ -46,7 +46,7 @@ def _groups(lines: list[dict], direction: str, embedded: bool, angle: int = 0) -
 
         upright = pdf.Matrix(-angle)
         lines = [dict(line, box=list(pdf.Rect(line["box"]) * upright)) for line in lines]
-    groups = detect.group_lines(lines, direction)
+    groups = detect.group_lines(lines, direction, scanned=not embedded)
     for group in groups:
         ids = group.pop("ids")
         group["boxes"] = [boxes[i] for i in ids]

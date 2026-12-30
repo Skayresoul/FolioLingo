@@ -4,6 +4,67 @@ fn russian_letter(c: char) -> bool {
     matches!(c, 'А'..='я' | 'Ё' | 'ё')
 }
 
+fn participle_ending(stem: &str, tail: &str) -> bool {
+    const ENDINGS: &[&str] = &[
+        "ий", "ая", "ее", "ие", "им", "ими", "их", "его", "ей", "ему", "ем", "ую",
+    ];
+    stem.ends_with(['а', 'я', 'е', 'у', 'и', 'о', 'ю'])
+        && tail
+            .strip_prefix(['ю', 'у', 'а', 'я'])
+            .unwrap_or(tail)
+            .strip_prefix('щ')
+            .is_some_and(|ending| ENDINGS.contains(&ending))
+}
+
+// Join only unmistakable participle endings. Other isolated digits at a
+// broken word boundary need a second reading, never blind deletion.
+pub(super) fn review_word_breaks(target: &str, original: &str, draft: &mut String) -> bool {
+    const BREAK: [char; 3] = ['-', '‐', '\u{ad}'];
+    if !draft.contains(BREAK)
+        || !russian(target)
+        || original == draft.as_str()
+        || original.contains(char::is_numeric)
+    {
+        return false;
+    }
+    let mut joins = Vec::new();
+    let mut review = false;
+    for (pos, dash) in draft.match_indices(BREAK) {
+        let stem = draft[..pos]
+            .rsplit(char::is_whitespace)
+            .next()
+            .unwrap_or("")
+            .trim_start_matches(['«', '“', '"', '(']);
+        if stem.chars().count() < 4 || !stem.chars().all(russian_letter) {
+            continue;
+        }
+        let rest = &draft[pos + dash.len()..];
+        let next = rest.trim_start();
+        let digit = next
+            .strip_prefix(|c: char| c.is_ascii_digit())
+            .filter(|s| s.starts_with(char::is_whitespace));
+        let suffix = digit.unwrap_or(next).trim_start();
+        let tail = suffix
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim_end_matches(['.', ',', '!', '?', '…', '»', '”', '"', ')', ':', ';']);
+        if participle_ending(stem, tail) {
+            joins.push(pos..draft.len() - suffix.len());
+        } else if digit.is_some()
+            && rest != next
+            && tail.chars().count() >= 3
+            && tail.chars().all(|c| matches!(c, 'а'..='я' | 'ё'))
+        {
+            review = true;
+        }
+    }
+    for gap in joins.into_iter().rev() {
+        draft.replace_range(gap, "");
+    }
+    review
+}
+
 pub(super) fn already_russian(source: &str, target: &str, line: &str) -> bool {
     if !russian(target)
         || !(source.is_empty() || source.eq_ignore_ascii_case("auto") || russian(source))
@@ -174,6 +235,32 @@ pub(super) fn restore_literal(source: &str, draft: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_joins_clear_participle_endings_without_source_numbers() {
+        let mut draft = "«Чита- 4 ющие», танцую‐щие и рису\u{ad} ющие.".to_string();
+        assert!(!review_word_breaks(
+            "ru-RU",
+            "Readers, dancers and artists.",
+            &mut draft
+        ));
+        assert_eq!(draft, "«Читающие», танцующие и рисующие.");
+
+        for (target, source, text) in [
+            ("ru", "Flight 7", "Рейс- 7 задержан"),
+            ("ru", "Seven minutes", "Ждать — 7 минут"),
+            ("ru", "The satellite", "Спутник-7 запущен"),
+            ("ru", "Model A17-05", "Модель A17-05"),
+            ("ru", "Boom!", "Ба-а-ах!"),
+            ("ru", "Hey!", "Э-э-эй!"),
+            ("ru", "Чита- ющие", "Чита- ющие"),
+            ("uk", "Readers", "Чита- 4 ющие"),
+        ] {
+            let mut draft = text.to_string();
+            assert!(!review_word_breaks(target, source, &mut draft));
+            assert_eq!(draft, text);
+        }
+    }
 
     #[test]
     fn checks_source_words_even_when_punctuation_or_case_changed() {

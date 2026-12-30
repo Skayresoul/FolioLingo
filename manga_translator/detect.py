@@ -293,6 +293,37 @@ def _ordered_blocks(block, rtl):
         script_rtl = any(bidirectional(c) in ("R", "AL") for a in caption for c in a["text"])
         yield list(_rows(caption, script_rtl))
 
+def _without_margin_noise(caption):
+    """Exclude an isolated OCR hit beside a word split across two centered rows."""
+    if len(caption) < 5 or any("_column" in item for item in caption):
+        return caption
+    unit = median(t["box"][3] - t["box"][1] for t in caption)
+    axis = median(map(_center_x, caption))
+    if sum(abs(_center_x(t) - axis) <= .55 * unit for t in caption) < .75 * len(caption):
+        return caption
+    skip = set()
+    for i in range(1, len(caption) - 1):
+        start, mark, end = caption[i-1:i+2]
+        if (not re.search(r"[A-Za-z]{3,}[-‐‑\u00ad]$", start["text"])
+                or not re.fullmatch(r"(?:[0-9]|[a-z]{1,2})", mark["text"])
+                or not re.match(r"(?i)(?:ing|ingly|tion|tions|ment|ness|able|ible|ful|less|ly|ed)\b",
+                                end["text"])):
+            continue
+        a, y, r, b = start["box"]
+        u, v, m, n = mark["box"]
+        _, top, _, _ = end["box"]
+        if (abs(_center_x(start) - axis) <= .45 * unit
+                and abs(_center_x(end) - axis) <= .45 * unit
+                and u >= r - .12 * unit and m-u <= 1.35 * unit
+                and _center_x(mark) - axis > 1.5 * unit
+                and min(b, n) - max(y, v) >= .55 * unit
+                and top >= y + .55 * unit
+                and (mark["confidence"] < .75 or start["text"].isupper()
+                     and end["text"].isupper() and r-a >= 3 * unit)):
+            skip.add(i)
+    return [item for i, item in enumerate(caption) if i not in skip]
+
+
 def _caption_text(caption):
     """Undo line wrapping without guessing which visible hyphens are lexical."""
     parts = []
@@ -314,7 +345,7 @@ def _caption_text(caption):
         column = line.get("_column")
     return _join_text(parts)
 
-def group_lines(lines: list[dict], direction: str = "rtl") -> list[dict]:
+def group_lines(lines: list[dict], direction: str = "rtl", *, scanned=True) -> list[dict]:
 
     if direction not in ("ltr", "rtl"):
         raise ValueError("direction must be 'ltr' or 'rtl'")
@@ -329,6 +360,8 @@ def group_lines(lines: list[dict], direction: str = "rtl") -> list[dict]:
                 if _neighbors(seed, remaining[i]):
                     block.append(remaining.pop(i))
         for caption in _ordered_blocks(block, rtl):
+            if scanned:
+                caption = _without_margin_noise(caption)
             xs, ys, rs, bs = zip(*(a["box"] for a in caption))
             groups.append(dict(
                 ids=[a["id"] for a in caption],

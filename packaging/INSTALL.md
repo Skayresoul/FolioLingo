@@ -1,4 +1,4 @@
-# Install FolioLingo 1.1.5
+# Install FolioLingo 1.1.6
 
 Use a writable folder, a 64-bit system and an internet connection for the first launch. Keep extra space for books, output files and any previous installation. Translation speed depends on the processor and available memory.
 
@@ -9,7 +9,7 @@ Use a writable folder, a 64-bit system and an internet connection for the first 
 
 ## Windows x64
 
-1. Run `FolioLingo-1.1.5-Windows-x64-Setup.exe` on Windows 10 (1809 or later) or Windows 11. The default folder is `%LOCALAPPDATA%\Programs\FolioLingo`.
+1. Run `FolioLingo-1.1.6-Windows-x64-Setup.exe` on Windows 10 (1809 or later) or Windows 11. The default folder is `%LOCALAPPDATA%\Programs\FolioLingo`.
 2. Open FolioLingo at the end of installation or from the Start menu. Watch the progress in the setup window. If a download stops, retry after reconnecting.
 3. Open a book, choose the translation language and save a new PDF. Keep the original for comparison.
 
@@ -60,7 +60,7 @@ Setup downloads from GitHub and its file hosts, PyPI and Hugging Face. Keep thes
 
 With **Detect language**, the reader checks each line locally. A small script classifier is bundled. The optional OCR packs enable alternative readings for ambiguous regions and vertical text. The Windows app shows the page language and confidence when available. If the hint is missing or the reading looks wrong, select the original language and reopen the file.
 
-To update from 1.1.0, 1.1.1, 1.1.2, 1.1.3 or 1.1.4 on Windows, close FolioLingo and run the new installer in the same folder. Version 1.1.5 reuses a healthy Python environment, OCR packs and CPU engine. It downloads and verifies Hy-MT3 separately and leaves the old `models\translation.gguf` in place. macOS and Linux continue to use `models/translation.gguf`.
+To update from 1.1.0, 1.1.1, 1.1.2, 1.1.3, 1.1.4 or 1.1.5 on Windows, close FolioLingo and run the new installer in the same folder. Version 1.1.6 reuses a healthy Python environment, OCR packs and CPU engine. It downloads and verifies Hy-MT3 separately and leaves the old `models\translation.gguf` in place. macOS and Linux continue to use `models/translation.gguf`.
 
 Close the app before running a repair. From a terminal in the application folder, use these commands.
 

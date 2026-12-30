@@ -94,9 +94,14 @@ def _quality(pack, text, score, line):
     return adjusted
 
 
-def _choose(line, candidates):
+def _choose(line, candidates, previous=None):
     text, score = line["text"], line["confidence"]
     key = _key(text)
+    # A higher score on the same capitals confirms an independent English read.
+    # An unchanged score can also mean that the second pass abstained.
+    confirmed = (previous is not None and .70 <= previous["confidence"] < score
+                 and score >= .78 and len(key) >= 3 and key.isascii() and key.isalpha()
+                 and text.isupper() and _key(previous["text"]) == key)
     best = _quality("", text, score, line)
     chosen = line
     for pack, reading in candidates:
@@ -107,6 +112,9 @@ def _choose(line, candidates):
         if strength <= best + (.025 if chosen is line else .0):
             continue
         if key and len(_key(value)) < .55 * len(key) and score >= .60:
+            continue
+        if (confirmed and pack in ("rus", "ukr") and conf < score + .13
+                and guess(value)[1] < .55):
             continue
         if score >= .8 and pack in ("chi_sim", "chi_tra") and conf < score + .075:
             original = guess(text)[0]
@@ -153,7 +161,8 @@ def refine(image, lines):
         for row, reading in zip(batch, recognized):
             if (reading["text"], reading["confidence"]) != (row["text"], row["confidence"]):
                 choices[row["id"]].append((pack, reading))
-    selected = {row["id"]: _choose(row, choices[row["id"]]) for row in initial}
+    selected = {row["id"]: _choose(row, choices[row["id"]], prior)
+                for row, prior in zip(initial, regular)}
     return [selected.get(row["id"], row) for row in rows]
 
 

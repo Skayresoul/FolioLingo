@@ -1341,6 +1341,7 @@ fn local_model() {
     for text in [
         "Good morning! The train leaves at nine.",
         "駅はどこですか？",
+        "That click is so satisfy-ing! It's music to my ears.",
     ] {
         let time = Instant::now();
         let (result, notes) = translate::translate(

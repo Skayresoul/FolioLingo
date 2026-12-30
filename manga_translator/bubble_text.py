@@ -21,6 +21,16 @@ _KEEP_NEXT = frozenset(
     "через перед между после возле и а не ни но".split()
 )
 _KEEP_PREVIOUS = {"бы", "б", "ли", "ль", "же", "ж"}
+# Old translations can contain an OCR line number inside a split participle.
+_BROKEN_ENDING = re.compile(
+    r"(?<!\w)([А-Яа-яЁё]{3,}[аяеуиою])[-‐\u00ad]\s*(?:[0-9]\s+)?"
+    r"(?=[юуая]?щ(?:ий|ая|ее|ие|им|ими|их|его|ей|ему|ем|ую)\b)"
+)
+
+def repair_split_ending(text: str, source: str) -> str:
+    if not source or text == source or any(c.isnumeric() for c in source):
+        return text
+    return _BROKEN_ENDING.sub(r"\1", text)
 
 def _region(language, chars):
     code = language.casefold().replace("_", "-")
@@ -161,6 +171,10 @@ def _fit(rows: list[str], rect: fitz.Rect, font: fitz.Font, limit: float, extra_
                 lo = mid
     return size, lines, leading
 
+def _edge_index(height, leading, size, count, index):
+    offset = abs(index - (count - 1) / 2) * leading
+    return math.ceil((height / 2 + offset) * size) - 1
+
 def _balloon_fit(row, font, widths, limit, fallback, extra_space=0.0, *, rect=None):
 
     words = []
@@ -182,6 +196,7 @@ def _balloon_fit(row, font, widths, limit, fallback, extra_space=0.0, *, rect=No
     weak = [False] + [
         left.split()[-1].lstrip(_OPEN).casefold() in _KEEP_NEXT
         or right.split()[0].rstrip(_CLOSE).casefold() in _KEEP_PREVIOUS
+        or (left.isdecimal() and "а" <= right[0] <= "я")
         for left, right in zip(words, words[1:])
     ] + [False]
     short = [len(word) <= 2 and all("а" <= c <= "я" for c in word.casefold()) for word in words]
@@ -196,8 +211,7 @@ def _balloon_fit(row, font, widths, limit, fallback, extra_space=0.0, *, rect=No
                     break
                 room = [rect.width * .99 / size - .20] * count
             else:
-                indices = [math.ceil(size * (height / 2 + abs(i-(count-1)/2) * leading)) - 1
-                           for i in range(count)]
+                indices = [_edge_index(height, leading, size, count, i) for i in range(count)]
                 if indices[0] >= len(widths) or not widths[indices[0]]:
                     break
                 room = [float(widths[i]) * .99 / size - .20 for i in indices]
@@ -227,29 +241,59 @@ def _balloon_fit(row, font, widths, limit, fallback, extra_space=0.0, *, rect=No
             if n in paths:
                 orphans, _, lines = paths[n]
                 if not orphans or (best and orphans < best[1]):
-                    return lines
+                    return orphans, lines
                 # A spare line can keep a preposition with its noun at the same font size.
                 if best:
                     break
                 best = count, orphans, lines
-        return best[2] if best else None
+        return best[1:] if best else None
 
-    if widths is None:
-        size = fallback[0]
-        lines = wrap(size)
-        return (size, lines, leading) if lines else fallback
-    lo, hi, best = fallback[0], limit, fallback
-    size = hi
-    for _ in range(10):
-        lines = wrap(size)
-        if lines:
-            lo, best = size, (size, lines, leading)
-        else:
-            hi = size
-        if hi - lo < .05:
-            break
-        size = (lo + hi) / 2
-    return best
+    size, best = fallback[0], None
+    if widths is not None:
+        hi = limit
+        trial = hi
+        for _ in range(10):
+            candidate = wrap(trial)
+            if candidate:
+                size, best = trial, candidate
+            else:
+                hi = trial
+            if hi - size < .05:
+                break
+            trial = (size + hi) / 2
+    if best is None:
+        best = wrap(size)
+
+    # A small size adjustment can keep a compound or short phrase together.
+    if (best and best[0] and len(best[1]) >= 3) or (
+            not best and any(line.endswith(("-", "‐", "–")) for line, _ in fallback[1])):
+        lower = .94 if best else .88
+        if best and len(best[1]) >= 5 and any(
+                line.casefold() in _KEEP_NEXT for line, _ in best[1][:-1]):
+            lower = .90
+        lo, hi = size * lower, size
+        candidate = wrap(lo)
+        if candidate and (not best or candidate[0] < best[0]):
+            size, best = lo, candidate
+            for _ in range(5):
+                trial = (size + hi) / 2
+                candidate = wrap(trial)
+                if candidate and candidate[0] <= best[0]:
+                    size, best = trial, candidate
+                else:
+                    hi = trial
+    return (size, best[1], leading) if best else fallback
+
+@lru_cache(maxsize=512)
+def _overhang(font, char):
+    # glyph_bbox() can return the global font box for embedded TrueType fonts.
+    matrix = fitz.mupdf.FzMatrix()
+    code = ord(char)
+    path = fitz.mupdf.fz_outline_glyph(font.this, font.has_glyph(code), matrix)
+    if not path:
+        return 0., 0.
+    box = fitz.mupdf.fz_bound_path(path, fitz.mupdf.FzStrokeState(None), matrix)
+    return max(0., -box.x0), max(0., box.x1 - font.glyph_advance(code))
 
 def _outline(page, xref, size, dark):
 
@@ -332,16 +376,30 @@ def draw_text(page: fitz.Page, rect: fitz.Rect, text: str, *, max_size: float,
     elif len(rows) == 1 and len(fitted[1]) > 1 and any("А" <= c <= "я" for c in chars):
         fitted = _balloon_fit(rows[0], font, None, max_size, fitted, extra, rect=rect)
     size, lines, leading = fitted
+    margins = [(.10, .10)] * len(lines)
+    if font.flags["italic"]:
+        stroke = .06 if outline else .005
+        for i, (line, width) in enumerate(lines):
+            left = _overhang(font, line[0])[0] + stroke
+            right = _overhang(font, line[-1])[1] + stroke
+            if max(left, right) > .10:
+                margins[i] = left, right
+                available = rect.width * .99
+                if widths is not None and not outline:
+                    index = _edge_index(font.ascender - font.descender, leading, fitted[0], len(lines), i)
+                    if index < len(widths) and widths[index]:
+                        available = float(widths[index]) * .99
+                size = min(size, available / (width + left + right))
     center = (rect.tl + rect.br) / 2
     y = center.y + (font.ascender + font.descender - leading * (len(lines)-1)) * size / 2
 
     writer = fitz.TextWriter(page.rect)
-    for line, width in lines:
+    for (line, width), (left, right) in zip(lines, margins):
         if footprint is not None:
-            radius = (width / 2 + .10) * size
+            radius = (width + max(.20, left + right)) * size / 2
             footprint.include_rect(fitz.Rect(center.x-radius, y-font.ascender*size,
                                              center.x+radius, y-font.descender*size))
-        x = center.x - width * size / 2
+        x = center.x - (width + right - left) * size / 2
         if extra and " " in line:
             for word in re.findall(r"\S+ ?", line):
                 writer.append((x, y), word, font=font, fontsize=size)
