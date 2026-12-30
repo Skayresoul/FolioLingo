@@ -103,7 +103,7 @@ Das Fenster für die Stapelverarbeitung konnte nicht geöffnet werden.
 Die Übersetzung enthält ungespeicherte Änderungen. Verwerfen und fortfahren?
 Kein Text gefunden.
 PDF wird gespeichert…
-Local LLM · Dateien werden auf diesem Computer verarbeitet
+Hy-MT3-7B · Energiesparmodus · Lokale Übersetzung
 Übersetzen und PDF speichern
 PDF speichern
 PDF aktualisieren
@@ -169,7 +169,7 @@ Für dieses Format ist der Projektordner mit dem Modul manga_translator erforder
 Das Programm zum Lesen der Dokumente wurde beendet.
 Die Dateiverarbeitung reagiert nicht. Prüfen Sie Python und requirements-manga.txt.
 Übersetzung abgebrochen.
-Die Datei models/translation.gguf fehlt. Starten Sie FolioLingo neu.
+Die Datei models/Hy-MT3-7B-Q4_K_M.gguf fehlt. Starten Sie FolioLingo neu.
 Die Übersetzungsengine konnte nicht geladen werden. Prüfen Sie den freien Arbeitsspeicher und starten Sie FolioLingo neu.
 Die Übersetzungsengine wurde nicht innerhalb von drei Minuten geladen.
 Die Übersetzungsengine ist noch nicht geladen.
@@ -247,7 +247,7 @@ HTTP-Status des Übersetzungsservers
 Prüfen Sie die Übersetzungsengine und den Kontext.
 Die Übersetzungsengine antwortet nicht.
 FolioLingo wird eingerichtet
-Local LLM · Für die Ersteinrichtung werden mehrere Gigabyte heruntergeladen. Danach können Sie offline übersetzen.
+Local LLM · Die Einrichtung lädt ca. 6 GB inklusive Hy-MT3-7B herunter. Danach können Sie offline übersetzen.
 Komponenten werden geprüft
 Python wird installiert
 Bibliotheken werden installiert

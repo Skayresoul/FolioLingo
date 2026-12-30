@@ -103,7 +103,7 @@ Impossible d’ouvrir la fenêtre de traitement par lots.
 La traduction contient des modifications non enregistrées. Les abandonner et continuer ?
 Aucun texte trouvé.
 Enregistrement du PDF…
-Local LLM · Les fichiers sont traités sur cet ordinateur
+Hy-MT3-7B · Mode éco · Traduction locale
 Traduire et enregistrer le PDF
 Enregistrer le PDF
 Mettre à jour le PDF
@@ -169,7 +169,7 @@ Ce format nécessite le dossier du projet contenant le module manga_translator.
 Le lecteur de documents s’est arrêté.
 Le traitement des fichiers ne répond pas. Vérifiez Python et requirements-manga.txt.
 Traduction annulée.
-Le fichier models/translation.gguf est introuvable. Redémarrez FolioLingo.
+Le fichier models/Hy-MT3-7B-Q4_K_M.gguf est introuvable. Redémarrez FolioLingo.
 Impossible de charger le moteur de traduction. Vérifiez la mémoire disponible et redémarrez FolioLingo.
 Le moteur de traduction n’a pas pu être chargé en trois minutes.
 Le moteur de traduction n’est pas encore chargé.
@@ -247,7 +247,7 @@ Code HTTP du serveur de traduction
 Vérifiez le moteur de traduction et le contexte.
 Le moteur de traduction ne répond pas.
 Configuration de FolioLingo
-Local LLM · La première installation nécessite le téléchargement de plusieurs gigaoctets. Vous pourrez ensuite traduire hors connexion.
+Local LLM · Le téléchargement inclut Hy-MT3-7B et pèse environ 6 Go. Vous pourrez ensuite traduire hors connexion.
 Vérification des composants
 Installation de Python
 Installation des bibliothèques

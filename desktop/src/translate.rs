@@ -7,6 +7,7 @@ use std::fmt;
 
 mod east;
 mod idioms;
+pub(crate) mod recovery;
 mod spacing;
 
 const RULES: &str = r#"You are a literary translator. Translate only the numbered lines into
@@ -59,13 +60,30 @@ fn russian(target: &str) -> bool {
     )
 }
 
-fn usage_notes(source: &str, target: &str, lines: &[Line<'_>]) -> Map<String, Value> {
+fn usage_notes(
+    source: &str,
+    target: &str,
+    lines: &[Line<'_>],
+    before: &Context,
+    after: &str,
+) -> Map<String, Value> {
     let mut notes = Map::new();
     debug_assert!(russian(target));
     let mut budget = 1000usize;
-    for line in lines {
+    for (index, line) in lines.iter().enumerate() {
         let mut choices = Vec::new();
-        for hint in idioms::hints(source, "ru", line.text) {
+        let previous = if index == 0 {
+            before.last().map_or("", |pair| pair[0].as_str())
+        } else {
+            lines[index - 1].text
+        };
+        let next = lines
+            .get(index + 1)
+            .map_or_else(|| after.lines().next().unwrap_or(""), |l| l.text);
+        for hint in idioms::scene_hint(source, line.text, previous, next)
+            .into_iter()
+            .chain(idioms::hints(source, "ru", line.text))
+        {
             let length = hint.chars().count();
             if length <= budget {
                 budget -= length;
@@ -276,7 +294,7 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
             if printed_in_caps(lines) {
                 system.push_str("\nВся страница набрана прописными. Пиши обычным регистром, как «Уже утро?» и «Ха-ха!». Сохрани аббревиатуры и имена.");
             }
-            let notes = usage_notes(self.source, self.target, lines);
+            let notes = usage_notes(self.source, self.target, lines, before, after);
             if !notes.is_empty() {
                 data["idioms"] = Value::Object(notes);
             }
@@ -387,8 +405,13 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Checkpoint {
+    #[serde(skip)]
+    resume_file: Option<std::path::PathBuf>,
+    #[serde(skip)]
+    recovery: Option<recovery::Recovery>,
     input: Vec<Page>,
     settings: (String, String, String, bool),
     output: Vec<Page>,
@@ -399,6 +422,44 @@ pub struct Checkpoint {
 }
 
 impl Checkpoint {
+    pub(crate) fn recover(path: &std::path::Path) -> Result<Self, String> {
+        let mut checkpoint: Self = match std::fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Self::default(),
+            Err(e) => return Err(e.to_string()),
+        };
+        if !checkpoint.valid_order() {
+            return Err("Invalid page checkpoint".into());
+        }
+        checkpoint.resume_file = Some(path.to_owned());
+        Ok(checkpoint)
+    }
+
+    fn valid_order(&self) -> bool {
+        self.output.len() <= self.input.len()
+            && self
+                .output
+                .iter()
+                .zip(&self.input)
+                .all(|(a, b)| a.number == b.number)
+    }
+
+    fn persist(&self) -> Result<(), String> {
+        if let Some(cache) = &self.recovery {
+            // A read-only profile must not prevent exporting the book.
+            let _ = cache.save(self);
+        }
+        let Some(path) = &self.resume_file else {
+            return Ok(());
+        };
+        let mut f =
+            tempfile::NamedTempFile::new_in(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        serde_json::to_writer(&mut f, self).map_err(|e| e.to_string())?;
+        f.as_file().sync_data().map_err(|e| e.to_string())?;
+        f.persist(path).map_err(|e| e.error.to_string())?;
+        Ok(())
+    }
+
     pub fn completed(&self) -> usize {
         self.output.len()
     }
@@ -455,6 +516,8 @@ pub fn resume(
     let settings = (source.into(), target.into(), glossary.trim().into(), polish);
     if saved.input != pages || saved.settings != settings {
         *saved = Checkpoint {
+            resume_file: saved.resume_file.take(),
+            recovery: saved.recovery.take(),
             input: pages.to_vec(),
             settings,
             ..Default::default()
@@ -540,9 +603,13 @@ pub fn resume(
         saved.warnings.extend(warnings);
         saved.translated += successful;
         saved.skipped += skipped;
+        saved.persist()?;
     }
     let done = std::mem::take(saved);
     if done.skipped > 0 && done.translated == 0 {
+        if let Some(cache) = done.recovery {
+            cache.clear();
+        }
         return Err(tr("Переводчик не вернул ни одной реплики. Повторите перевод.").into());
     }
     Ok((done.output, done.warnings))
@@ -1028,4 +1095,49 @@ mod tests {
         assert_eq!(count, 1);
         assert!(error.contains("42") && error.contains("Отменено"));
     }
+}
+
+#[test]
+fn durable_review_resumes_after_an_interruption() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("test.partial.json");
+    let input = [
+        Page {
+            number: 1,
+            text: "Hi".into(),
+        },
+        Page {
+            number: 2,
+            text: "Goodbye".into(),
+        },
+    ];
+    let opts = ("en", "ru", "", false);
+    let mut saved = Checkpoint::recover(&file).unwrap();
+    let result = resume(
+        &input,
+        opts,
+        &mut saved,
+        |_, request| {
+            if request.contains("Goodbye") && request.contains(r#""1":"Goodbye""#) {
+                return Err("interrupted".into());
+            }
+            Ok(r#"{"lines":{"1":"Привет"},"uncertain":[]}"#.into())
+        },
+        |_, _| {},
+    );
+    assert!(result.is_err());
+    let mut recovered = Checkpoint::recover(&file).unwrap();
+    assert_eq!(recovered.completed(), 1);
+    let mut seen = vec![];
+    let (done, _) = resume(
+        &input,
+        opts,
+        &mut recovered,
+        |_, _| Ok(r#"{"lines":{"1":"Пока"},"uncertain":[]}"#.into()),
+        |n, _| seen.push(n),
+    )
+    .unwrap();
+    assert_eq!(seen, vec![2]);
+    assert_eq!(done[0].text, "Привет");
+    assert_eq!(done[1].text, "Пока");
 }

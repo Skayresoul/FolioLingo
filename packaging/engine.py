@@ -21,12 +21,11 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".runtime" / "downloads"
 TARGET = ROOT / "bin" / "llama"
-MODEL = ROOT / "models" / "translation.gguf"
-WEIGHTS = (
-    "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/"
-    "a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
-    2497281120, "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
-)
+WINDOWS = os.name == "nt"
+MODELS = json.loads((ROOT / "packaging" / "models.json").read_text("utf-8"))
+SPEC = MODELS["windows" if WINDOWS else "portable"]
+MODEL = ROOT / "models" / SPEC["file"]
+WEIGHTS = (SPEC["url"], SPEC["bytes"], SPEC["sha256"])
 BUILDS = {
     ("Windows", "x86_64"): ("b13751", "win-cpu-x64.zip", 27796475, "504738c571cbdaed69e8ac227e0dc8f4b618741fb63989da823f6d7faffac9d5"),
     ("Linux", "x86_64"): ("b13751", "ubuntu-x64.tar.gz", 24850186, "f740b64cefd0de80e83fb9075fad7be447b48fa2e68417ea1158219d8cb97f2c"),
@@ -226,6 +225,34 @@ def install_server():
                 old.rename(TARGET)
             raise
 
+def probe_request():
+    if not WINDOWS:
+        return {"model":"foliolingo", "temperature":0, "max_tokens":24,
+                "messages":[{"role":"user","content":"Translate into English. Output only the translation of 你好"}]}
+    prompt = (
+        "### Task\nTranslate the visible values of this JSON conversation into English. "
+        "Read the dialogue as a scene. Preserve the meaning of jokes and use natural, concise spoken language.\n"
+        "### Rules\nKeep the exact JSON structure, field names, and number of entries. "
+        'Do not add any explanations.\n### Source Data\n{"1":"你好"}'
+    )
+    schema = {"type": "object", "properties": {"1": {"type": "string", "minLength": 1}},
+              "required": ["1"], "additionalProperties": False}
+    return {"model": "foliolingo", "temperature": 0.7, "top_k": 20, "top_p": 0.6,
+            "repeat_penalty": 1.05, "seed": 42, "max_tokens": 256,
+            "messages": [{"role": "user", "content": prompt}],
+            "response_format": {"type": "json_schema", "json_schema": {
+                "name": "translation", "strict": True, "schema": schema}}}
+
+def probe_translation(text):
+    if WINDOWS:
+        result = json.loads(text)
+        if not isinstance(result, dict) or set(result) != {"1"}:
+            raise RuntimeError("Unexpected translation format from Hy-MT3")
+        text = result["1"]
+    if not isinstance(text, str) or not text.strip() or (WINDOWS and text.strip() == "你好"):
+        raise RuntimeError("Missing translation from the local LLM")
+    return text.strip()
+
 def check_service():
     progress("verify", 5)
     with socket.socket() as sock:
@@ -233,8 +260,15 @@ def check_service():
         port = sock.getsockname()[1]
     base = f"http://127.0.0.1:{port}"
     args = [str(TARGET / SERVER), "-m", str(MODEL), "--alias", "foliolingo", "--host",
-            "127.0.0.1", "--port", str(port), "-c", "8192", "-np", "1", "--jinja",
+            "127.0.0.1", "--port", str(port), "-c", "4096" if WINDOWS else "8192", "-np", "1", "--jinja",
             "--offline", "--no-webui", "--log-disable"]
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if WINDOWS:
+        # Always verify the CPU fallback, even if an optional CUDA build is present.
+        flags |= subprocess.BELOW_NORMAL_PRIORITY_CLASS
+        args.extend(["-ngl", "0", "-t", "3", "-tb", "3", "--prio", "-1", "--poll", "0",
+                     "--poll-batch", "0", "-fa", "on", "-b", "256", "-ub", "128",
+                     "--reasoning", "off", "--chat-template-kwargs", '{"enable_thinking":false}'])
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     key = secrets.token_hex(32)
     env = {k:v for k,v in os.environ.items() if not k.upper().startswith("LLAMA_")}
@@ -245,7 +279,7 @@ def check_service():
     elif sys.platform == "darwin":
         env["DYLD_LIBRARY_PATH"] = str(TARGET)
     with subprocess.Popen(args, cwd=TARGET, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as proc:
+                          stderr=subprocess.DEVNULL, env=env, creationflags=flags) as proc:
         try:
             deadline = time.monotonic() + 180
             while time.monotonic() < deadline:
@@ -261,14 +295,10 @@ def check_service():
             else:
                 raise RuntimeError("The local engine timed out.")
             progress("verify", 65)
-            payload = {"model":"foliolingo", "temperature":0, "max_tokens":24,
-                       "messages":[{"role":"user","content":"Translate into English. Output only the translation of 你好"}]}
-            req = urllib.request.Request(base + "/v1/chat/completions", json.dumps(payload).encode(),
+            req = urllib.request.Request(base + "/v1/chat/completions", json.dumps(probe_request()).encode(),
                                          {**auth, "Content-Type":"application/json"})
             with opener.open(req, timeout=90) as reply:
-                text = json.load(reply)["choices"][0]["message"]["content"].strip()
-                if not text:
-                    raise RuntimeError("Empty translation from the local LLM")
+                text = probe_translation(json.load(reply)["choices"][0]["message"]["content"])
                 print("Local LLM test:", text[:70], flush=True)
             progress("verify", 100)
         finally:

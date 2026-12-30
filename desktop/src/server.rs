@@ -2,6 +2,7 @@ use crate::i18n::tr;
 use serde_json::{json, Value};
 use std::io;
 use std::net::{Ipv4Addr, TcpListener};
+use std::os::windows::io::OwnedHandle;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -10,28 +11,47 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use ureq::Agent;
-use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
 
-const MODEL_FILE: &str = "models/translation.gguf";
+const MODEL_FILE: &str = "models/Hy-MT3-7B-Q4_K_M.gguf";
+
+const CUDA_SERVER: &str = "bin/llama-cuda/llama-server.exe";
+const CPU_SERVER: &str = "bin/llama/llama-server.exe";
+
+fn cooldown(duration: Duration) -> Duration {
+    duration.mul_f64(1.5).min(Duration::from_secs(3))
+}
+
+struct RunningServer {
+    child: Child,
+    port: u16,
+    job: OwnedHandle,
+}
 
 #[derive(Clone, Default)]
-pub struct StopHandle(Arc<Mutex<Option<(Child, u16)>>>);
+pub struct StopHandle(Arc<Mutex<Option<RunningServer>>>);
 
 impl StopHandle {
     pub fn stop(&self) {
         let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((mut child, _)) = slot.take() {
-            if child.kill().is_ok() {
-                let _ = child.wait();
-            }
+        if let Some(mut running) = slot.take() {
+            // The job also owns any descendants. Release it before starting a replacement.
+            drop(running.job);
+            let _ = running.child.kill();
+            let _ = running.child.wait();
         }
     }
 
     fn running_port(&self) -> Result<Option<u16>, String> {
         let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((child, port)) = slot.as_mut() {
-            if child.try_wait().map_err(|e| e.to_string())?.is_none() {
-                return Ok(Some(*port));
+        if let Some(running) = slot.as_mut() {
+            if running
+                .child
+                .try_wait()
+                .map_err(|e| e.to_string())?
+                .is_none()
+            {
+                return Ok(Some(running.port));
             }
             *slot = None;
         }
@@ -45,12 +65,19 @@ enum State {
     TimedOut,
 }
 
+#[cfg(test)]
+type TestSpawn = fn(bool, u16, &str) -> io::Result<Child>;
+
 pub struct Server {
     root: PathBuf,
     process: StopHandle,
     http: Agent,
     state: State,
     authorization: String,
+    cuda: bool,
+    next_request: Option<Instant>,
+    #[cfg(test)]
+    test_spawn: Option<TestSpawn>,
 }
 
 impl Drop for Server {
@@ -66,6 +93,14 @@ fn check(cancelled: &AtomicBool) -> Result<(), String> {
     Ok(())
 }
 
+fn wait_until(deadline: Instant, cancelled: &AtomicBool) -> Result<(), String> {
+    while let Some(delay) = deadline.checked_duration_since(Instant::now()) {
+        check(cancelled)?;
+        thread::sleep(delay.min(Duration::from_millis(40)));
+    }
+    check(cancelled)
+}
+
 impl Server {
     pub fn new(root: PathBuf) -> Self {
         let config = Agent::config_builder()
@@ -75,8 +110,15 @@ impl Server {
             .timeout_connect(Some(Duration::from_secs(4)))
             .timeout_global(Some(Duration::from_secs(180)))
             .build();
+        let cuda = root.join(CUDA_SERVER).is_file()
+            && root.join("bin/llama-cuda/ggml-cuda.dll").is_file()
+            && std::env::var_os("FOLIOLINGO_CPU_ONLY").is_none();
         Self {
             root,
+            cuda,
+            next_request: None,
+            #[cfg(test)]
+            test_spawn: None,
             process: StopHandle::default(),
             http: Agent::new_with_config(config),
             state: State::Idle,
@@ -88,8 +130,16 @@ impl Server {
         self.process.clone()
     }
 
+    fn reset(&mut self) {
+        self.process.stop();
+        self.state = State::Idle;
+        self.authorization.clear();
+        self.next_request = None;
+    }
+
     fn command(&self, port: u16, key: &str) -> Command {
-        let mut command = Command::new(self.root.join("bin/llama/llama-server.exe"));
+        let executable = if self.cuda { CUDA_SERVER } else { CPU_SERVER };
+        let mut command = Command::new(self.root.join(executable));
         for (name, _) in std::env::vars_os() {
             if name
                 .as_encoded_bytes()
@@ -106,14 +156,38 @@ impl Server {
             .arg(self.root.join(MODEL_FILE))
             .args(["--alias", "foliolingo", "--host", "127.0.0.1", "--port"])
             .arg(port.to_string())
-            .args(["-c", "8192", "-np", "1", "-ngl", "0"])
+            .args([
+                "-c",
+                "4096",
+                "-np",
+                "1",
+                "-ngl",
+                if self.cuda { "99" } else { "0" },
+            ])
+            .args([
+                "-t",
+                "3",
+                "-tb",
+                "3",
+                "--prio",
+                "-1",
+                "--poll",
+                "0",
+                "--poll-batch",
+                "0",
+            ])
+            .args(["-fa", "on", "-b", "256", "-ub", "128", "--reasoning", "off"])
             .args(["--no-webui", "--offline", "--log-disable", "--jinja"])
-            .creation_flags(CREATE_NO_WINDOW)
+            .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
             .stdin(Stdio::null());
         command
     }
 
     fn spawn(&self, port: u16, key: &str) -> io::Result<Child> {
+        #[cfg(test)]
+        if let Some(spawn) = self.test_spawn {
+            return spawn(self.cuda, port, key);
+        }
         self.command(port, key)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -124,9 +198,10 @@ impl Server {
         let mut slot = self.process.0.lock().unwrap_or_else(|e| e.into_inner());
         check(cancelled)?;
         if !self.root.join(MODEL_FILE).is_file() {
-            return Err(
-                tr("Файл models/translation.gguf отсутствует. Перезапустите FolioLingo.").into(),
-            );
+            return Err(tr(
+                "Файл models/Hy-MT3-7B-Q4_K_M.gguf отсутствует. Перезапустите FolioLingo.",
+            )
+            .into());
         }
         let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .and_then(|listener| listener.local_addr())
@@ -141,11 +216,16 @@ impl Server {
             .iter()
             .map(|chunk| format!("{:032x}", u128::from_ne_bytes(*chunk)))
             .collect::<String>();
-        let child = self
+        let mut child = self
             .spawn(port, &key)
             .map_err(|e| format!("{} {e}", tr("Ошибка запуска llama-server.exe.")))?;
+        let job = crate::files::helper_job(&child).map_err(|e| {
+            let _ = child.kill();
+            let _ = child.wait();
+            format!("{} {e}", tr("Ошибка запуска llama-server.exe."))
+        })?;
         self.authorization = format!("Bearer {key}");
-        *slot = Some((child, port));
+        *slot = Some(RunningServer { child, port, job });
         Ok(port)
     }
 
@@ -169,6 +249,22 @@ impl Server {
     }
 
     pub fn ensure_ready(&mut self, cancelled: &AtomicBool) -> Result<(), String> {
+        loop {
+            match self.load(cancelled) {
+                Ok(()) => return Ok(()),
+                Err(err) => {
+                    self.reset();
+                    check(cancelled)?;
+                    if !self.cuda {
+                        return Err(err);
+                    }
+                    self.cuda = false;
+                }
+            }
+        }
+    }
+
+    fn load(&mut self, cancelled: &AtomicBool) -> Result<(), String> {
         self.state = State::Idle;
         check(cancelled)?;
         let port = match self.process.running_port()? {
@@ -189,9 +285,8 @@ impl Server {
                 self.state = State::Ready(port);
                 return Ok(());
             }
-            thread::sleep(Duration::from_millis(350));
+            wait_until(Instant::now() + Duration::from_millis(350), cancelled)?;
         }
-        self.process.stop();
         Err(tr("Переводчик не успел загрузиться за три минуты.").into())
     }
 
@@ -201,33 +296,53 @@ impl Server {
         text: &str,
         cancelled: &AtomicBool,
     ) -> Result<String, String> {
+        let reply = self.request(system, text, cancelled);
+        if reply.is_err() && matches!(self.state, State::Ready(_)) {
+            self.reset();
+        }
+        reply
+    }
+
+    fn request(
+        &mut self,
+        system: &str,
+        text: &str,
+        cancelled: &AtomicBool,
+    ) -> Result<String, String> {
         check(cancelled)?;
         if matches!(self.state, State::TimedOut) {
             self.ensure_ready(cancelled)?;
         }
-        let State::Ready(port) = self.state else {
+        let State::Ready(mut port) = self.state else {
             return Err(tr("Переводчик ещё не загружен.").into());
         };
-        let (format, max_tokens) = translation_options(text);
-        let mut payload = json!({
-            "model": "foliolingo", "temperature": 0.1, "max_tokens": max_tokens,
-            "repeat_penalty": 1.08, "repeat_last_n": 64,
-            "response_format": format,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": text}
-            ]
-        });
+        let mut payload = crate::hy_mt::payload(system, text);
+        if let Some(next) = self.next_request.take() {
+            wait_until(next, cancelled)?;
+        }
         let mut retries = 0;
+        let mut reconnects = 0;
         loop {
             check(cancelled)?;
             if self.process.running_port()? != Some(port) {
-                return Err(tr("Переводчик недоступен. Запустите перевод ещё раз.").into());
+                if reconnects >= 2 {
+                    return Err(tr("Переводчик недоступен. Запустите перевод ещё раз.").into());
+                }
+                // A previously ready CUDA process crashed. Do not start CUDA again.
+                check(cancelled)?;
+                self.cuda = false;
+                self.ensure_ready(cancelled)?;
+                let State::Ready(new_port) = self.state else {
+                    unreachable!()
+                };
+                port = new_port;
+                reconnects += 1;
             }
             check(cancelled)?;
             let client = self.http.clone();
             let data = payload.clone();
             let authorization = self.authorization.clone();
+            let started = Instant::now();
             let (tx, rx) = mpsc::channel();
             thread::spawn(move || {
                 let _ = tx.send(post(&client, port, &data, &authorization));
@@ -242,10 +357,28 @@ impl Server {
             };
             check(cancelled)?;
             match response? {
-                Reply::Text(text) => return Ok(text),
+                Reply::Text(text) => {
+                    if self.cuda {
+                        self.next_request = Some(Instant::now() + cooldown(started.elapsed()));
+                    }
+                    return Ok(crate::hy_mt::normalize(text));
+                }
+                Reply::Disconnected if reconnects < 2 => {
+                    check(cancelled)?;
+                    if (!self.cuda || reconnects == 0)
+                        && self.process.running_port()? == Some(port)
+                        && self.has_model(port)
+                    {
+                        reconnects += 1;
+                    } else {
+                        self.reset();
+                    }
+                    wait_until(Instant::now() + Duration::from_millis(120), cancelled)?;
+                }
+                Reply::Disconnected => return Err(tr("Соединение с переводчиком прервано.").into()),
                 Reply::TimedOut => {
-                    self.process.stop();
-                    self.authorization.clear();
+                    self.reset();
+                    self.cuda = false;
                     self.state = State::TimedOut;
                     check(cancelled)?;
                     return Ok(String::new());
@@ -255,7 +388,7 @@ impl Server {
                 }
                 Reply::Status(429 | 502 | 503 | 504) if retries < 2 => {
                     retries += 1;
-                    thread::sleep(Duration::from_secs(retries));
+                    wait_until(Instant::now() + Duration::from_secs(retries), cancelled)?;
                 }
                 Reply::Status(status) => {
                     return Err(format!(
@@ -269,43 +402,8 @@ impl Server {
     }
 }
 
-fn translation_options(message: &str) -> (Value, usize) {
-    let request = serde_json::from_str::<Value>(message).unwrap_or_default();
-    let Some(lines) = request["lines"].as_object().filter(|m| !m.is_empty()) else {
-        return (json!({"type":"json_object"}), 512);
-    };
-    let ids: Vec<_> = lines.keys().collect();
-    let chars: usize = lines
-        .values()
-        .filter_map(Value::as_str)
-        .map(|s| s.chars().count())
-        .sum();
-    let max_tokens = (128 + 20 * ids.len() + 3 * chars).clamp(256, 3072);
-    let fields: serde_json::Map<_, _> = lines
-        .keys()
-        .map(|id| (id.clone(), json!({"type":"string","minLength":1})))
-        .collect();
-    let format = json!({
-        "type": "json_schema",
-        "json_schema": {
-            "name": "translation", "strict": true,
-            "schema": {
-                "type":"object", "additionalProperties":false,
-                "properties": {
-                    "lines": {
-                        "type": "object", "properties": fields, "required": ids,
-                        "additionalProperties": false
-                    },
-                    "uncertain": {"type":"array","maxItems":ids.len(),"items":{"type":"string","enum":ids}}
-                },
-                "required":["lines","uncertain"]
-            }
-        }
-    });
-    (format, max_tokens)
-}
-
 enum Reply {
+    Disconnected,
     Text(String),
     Status(u16),
     TimedOut,
@@ -350,6 +448,7 @@ fn post(client: &Agent, port: u16, payload: &Value, authorization: &str) -> Resu
     let mut response = match client
         .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
         .header("Authorization", authorization)
+        .header("Connection", "close")
         .config()
         .timeout_global(Some(timeout))
         .build()
@@ -357,6 +456,7 @@ fn post(client: &Agent, port: u16, payload: &Value, authorization: &str) -> Resu
     {
         Ok(response) => response,
         Err(e) if timed_out(&e) => return Ok(Reply::TimedOut),
+        Err(ureq::Error::Io(_)) => return Ok(Reply::Disconnected),
         Err(e) => return Err(format!("{} {e}", tr("Нет ответа от переводчика."))),
     };
     let status = response.status().as_u16();
@@ -366,6 +466,7 @@ fn post(client: &Agent, port: u16, payload: &Value, authorization: &str) -> Resu
     let bytes = match response.body_mut().read_to_vec() {
         Ok(bytes) => bytes,
         Err(e) if timed_out(&e) => return Ok(Reply::TimedOut),
+        Err(ureq::Error::Io(_)) => return Ok(Reply::Disconnected),
         Err(_) if status != 200 => return Ok(Reply::Status(status)),
         Err(_) => return Err(tr("Некорректный ответ переводчика.").into()),
     };
@@ -394,33 +495,198 @@ fn completion(response: &Value) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{BufRead, BufReader, Read, Write};
 
+    fn fake_child(mode: &str, port: u16, key: &str) -> io::Result<Child> {
+        Command::new(std::env::current_exe()?)
+            .args(["--exact", "server::tests::fake_engine"])
+            .env("FOLIOLINGO_TEST_ENGINE", mode)
+            .env("FOLIOLINGO_TEST_PORT", port.to_string())
+            .env("FOLIOLINGO_TEST_KEY", key)
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdout(Stdio::null())
+            .spawn()
+    }
+
+    // Exercise the real Windows child, cancellation and HTTP code without a model.
     #[test]
-    fn generation_requires_each_original_id_without_copying_dialogue() {
-        let (formatted, tokens) = translation_options(r#"{"lines":{"9":"Hello","3":"Goodbye"}}"#);
-        assert_eq!(tokens, 256);
-        let fields = &formatted["json_schema"]["schema"]["properties"];
-        let required = fields["lines"]["required"].as_array().unwrap();
-        assert_eq!(required.len(), 2);
-        assert!(required.contains(&json!("9")) && required.contains(&json!("3")));
-        assert_eq!(
-            fields["uncertain"]["items"]["enum"],
-            fields["lines"]["required"]
-        );
-        assert_eq!(fields["lines"]["additionalProperties"], false);
-        assert_eq!(fields["uncertain"]["maxItems"], 2);
-        assert!(!formatted.to_string().contains("Hello"));
+    fn fake_engine() {
+        let Ok(mode) = std::env::var("FOLIOLINGO_TEST_ENGINE") else {
+            return;
+        };
+        let port: u16 = std::env::var("FOLIOLINGO_TEST_PORT")
+            .unwrap()
+            .parse()
+            .unwrap();
+        let key = std::env::var("FOLIOLINGO_TEST_KEY").unwrap();
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).unwrap();
+        let mut posts = 0;
+        for stream in listener.incoming() {
+            let mut socket = stream.unwrap();
+            let mut reader = BufReader::new(&socket);
+            let mut headers = String::new();
+            while !headers.ends_with("\r\n\r\n") {
+                assert!(reader.read_line(&mut headers).unwrap() > 0);
+            }
+            assert!(headers.contains(&format!("Bearer {key}")));
+            let body = if headers.starts_with("GET /v1/models ") {
+                r#"{"data":[{"id":"foliolingo"}]}"#
+            } else {
+                assert!(headers.starts_with("POST /v1/chat/completions "));
+                let size: usize = headers
+                    .to_lowercase()
+                    .lines()
+                    .find_map(|s| s.strip_prefix("content-length: "))
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+                reader.read_exact(&mut vec![0; size]).unwrap();
+                posts += 1;
+                match mode.as_str() {
+                    "exit" => return,
+                    "disconnect-all" => continue,
+                    "disconnect" if posts == 1 => continue,
+                    "truncated" if posts == 1 => {
+                        write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: 42\r\n\r\n{{").unwrap();
+                        continue;
+                    }
+                    "stall" => {
+                        thread::sleep(Duration::from_secs(10));
+                        return;
+                    }
+                    _ => r#"{"choices":[{"message":{"content":"ok"}}]}"#,
+                }
+            };
+            write!(
+                socket,
+                "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+        }
+    }
+
+    fn fake_server(root: &std::path::Path, spawn: TestSpawn) -> Server {
+        std::fs::create_dir(root.join("models")).unwrap();
+        std::fs::write(root.join(MODEL_FILE), []).unwrap();
+        let mut server = Server::new(root.to_owned());
+        server.cuda = true;
+        server.test_spawn = Some(spawn);
+        server.ensure_ready(&AtomicBool::new(false)).unwrap();
+        server
     }
 
     #[test]
-    fn generation_budget_follows_only_the_requested_dialogue() {
-        let budget = |n: usize| {
-            let message = json!({"lines":{"1":"駅".repeat(n)}, "previous":["a".repeat(900)]});
-            translation_options(&message.to_string()).1
-        };
-        assert_eq!(budget(5), 256);
-        assert!(budget(120) > budget(5));
-        assert_eq!(budget(1600), 3072);
+    fn retries_disconnects_before_and_during_body_on_the_same_healthy_server() {
+        let cases: [TestSpawn; 2] = [
+            |_, port, key| fake_child("disconnect", port, key),
+            |_, port, key| fake_child("truncated", port, key),
+        ];
+        for spawn in cases {
+            let root = tempfile::tempdir().unwrap();
+            let mut server = fake_server(root.path(), spawn);
+            let key = server.authorization.clone();
+            assert_eq!(
+                server.chat("", "test", &AtomicBool::new(false)).unwrap(),
+                "ok"
+            );
+            assert!(server.cuda);
+            assert_eq!(server.authorization, key);
+        }
+    }
+
+    #[test]
+    fn cuda_startup_failure_loads_cpu() {
+        let root = tempfile::tempdir().unwrap();
+        let mut server = fake_server(root.path(), |cuda, port, key| {
+            if cuda {
+                return Err(io::ErrorKind::NotFound.into());
+            }
+            fake_child("ok", port, key)
+        });
+        assert!(!server.cuda);
+        assert_eq!(
+            server.chat("", "test", &AtomicBool::new(false)).unwrap(),
+            "ok"
+        );
+    }
+
+    #[test]
+    fn dead_or_repeatedly_disconnecting_cuda_is_replaced_by_cpu_with_fresh_credentials() {
+        let cases: [TestSpawn; 2] = [
+            |cuda, port, key| fake_child(if cuda { "exit" } else { "ok" }, port, key),
+            |cuda, port, key| fake_child(if cuda { "disconnect-all" } else { "ok" }, port, key),
+        ];
+        for spawn in cases {
+            let root = tempfile::tempdir().unwrap();
+            let mut server = fake_server(root.path(), spawn);
+            let key = server.authorization.clone();
+            assert_eq!(
+                server.chat("", "test", &AtomicBool::new(false)).unwrap(),
+                "ok"
+            );
+            assert!(!server.cuda);
+            assert_ne!(server.authorization, key);
+            let stop = server.stop_handle();
+            drop(server);
+            assert!(stop.running_port().unwrap().is_none());
+        }
+    }
+
+    #[test]
+    fn repeated_exits_are_bounded_and_release_the_child() {
+        use std::sync::atomic::AtomicUsize;
+        static LAUNCHES: AtomicUsize = AtomicUsize::new(0);
+        let root = tempfile::tempdir().unwrap();
+        let mut server = fake_server(root.path(), |_, port, key| {
+            assert!(LAUNCHES.fetch_add(1, Ordering::Relaxed) < 3);
+            fake_child("exit", port, key)
+        });
+        assert!(server.chat("", "test", &AtomicBool::new(false)).is_err());
+        assert_eq!(LAUNCHES.load(Ordering::Relaxed), 3);
+        assert!(!server.cuda);
+        assert!(server.process.running_port().unwrap().is_none());
+        assert!(server.authorization.is_empty());
+    }
+
+    #[test]
+    fn cancelling_an_inflight_request_does_not_restart_or_disable_cuda() {
+        let root = tempfile::tempdir().unwrap();
+        let mut server = fake_server(root.path(), |_, port, key| fake_child("stall", port, key));
+        let cancel = AtomicBool::new(false);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(150));
+                cancel.store(true, Ordering::Release);
+            });
+            assert_eq!(
+                server.chat("", "test", &cancel).unwrap_err(),
+                tr("Перевод отменён.")
+            );
+        });
+        assert!(server.cuda);
+        assert!(server.process.running_port().unwrap().is_none());
+        assert!(server.authorization.is_empty());
+    }
+
+    #[test]
+    fn gpu_cooldown_is_proportional_and_bounded() {
+        assert_eq!(
+            cooldown(Duration::from_millis(200)),
+            Duration::from_millis(300)
+        );
+        assert_eq!(cooldown(Duration::from_secs(12)), Duration::from_secs(3));
+    }
+
+    #[test]
+    fn cuda_uses_a_separate_server_and_one_queue() {
+        let mut server = Server::new(PathBuf::from("test-root"));
+        server.cuda = true;
+        let cmd = server.command(37201, "test-key");
+        assert!(std::path::Path::new(cmd.get_program()).ends_with(CUDA_SERVER));
+        let args = cmd.get_args().collect::<Vec<_>>();
+        assert!(args.windows(2).any(|a| a == ["-ngl", "99"]));
+        assert!(args.windows(2).any(|a| a == ["-np", "1"]));
     }
 
     #[test]
@@ -442,43 +708,28 @@ mod tests {
 
     #[test]
     fn stalled_chat_releases_its_own_child_and_defers_restart() {
-        const CHILD: &str = "FOLIOLINGO_STALLED_TEST_CHILD";
-        if std::env::var_os(CHILD).is_some() {
-            thread::sleep(Duration::from_secs(10));
-            return;
-        }
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-        let port = listener.local_addr().unwrap().port();
         let root = tempfile::tempdir().unwrap();
-        let mut server = Server::new(root.path().to_owned());
+        let mut server = fake_server(root.path(), |_, port, key| fake_child("stall", port, key));
         server.http = Agent::new_with_config(
             Agent::config_builder()
                 .proxy(None)
                 .timeout_global(Some(Duration::from_millis(200)))
                 .build(),
         );
-        let child = Command::new(std::env::current_exe().unwrap())
-            .arg("stalled_chat_releases_its_own_child_and_defers_restart")
-            .env(CHILD, "1")
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
-        *server.process.0.lock().unwrap() = Some((child, port));
-        server.state = State::Ready(port);
-        server.authorization = "Bearer synthetic-key".into();
         let cancelled = AtomicBool::new(false);
         let text = r#"{"lines":{"1":"Where?"}}"#;
         assert_eq!(server.chat("", text, &cancelled).unwrap(), "");
         assert!(matches!(server.state, State::TimedOut));
+        assert!(!server.cuda);
         assert!(server.process.0.lock().unwrap().is_none());
         assert!(server.authorization.is_empty());
         cancelled.store(true, Ordering::Release);
         assert!(server.chat("", text, &cancelled).is_err());
         assert!(matches!(server.state, State::TimedOut));
         cancelled.store(false, Ordering::Release);
+        drop(root);
         let missing = server.chat("", text, &cancelled).unwrap_err();
-        assert!(missing.contains("translation.gguf"));
+        assert!(missing.contains("Hy-MT3-7B-Q4_K_M.gguf"));
         assert!(matches!(server.state, State::Idle));
     }
 
@@ -502,7 +753,7 @@ mod tests {
             args,
             [
                 "-m",
-                r"C:\Программа 1\models/translation.gguf",
+                r"C:\Программа 1\models/Hy-MT3-7B-Q4_K_M.gguf",
                 "--alias",
                 "foliolingo",
                 "--host",
@@ -510,11 +761,29 @@ mod tests {
                 "--port",
                 "49721",
                 "-c",
-                "8192",
+                "4096",
                 "-np",
                 "1",
                 "-ngl",
                 "0",
+                "-t",
+                "3",
+                "-tb",
+                "3",
+                "--prio",
+                "-1",
+                "--poll",
+                "0",
+                "--poll-batch",
+                "0",
+                "-fa",
+                "on",
+                "-b",
+                "256",
+                "-ub",
+                "128",
+                "--reasoning",
+                "off",
                 "--no-webui",
                 "--offline",
                 "--log-disable",

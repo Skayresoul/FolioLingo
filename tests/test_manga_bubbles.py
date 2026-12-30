@@ -279,3 +279,16 @@ def test_mixed_scan_prefers_searchable_text_over_overlapping_ocr(tmp_path, monke
         page = doc[0]
         assert sorted(page.get_text().split()) == ["Вечер", "Утро"]
         assert _center(page, "Утро").x < _center(page, "Вечер").x
+
+
+def test_proofread_box_must_stay_on_page_and_overlap_the_original():
+    from manga_translator.bubbles import _review_rect
+
+    page = pdf.Rect(0, 0, 300, 400)
+    group = {"box": [40, 50, 120, 150]}
+    assert _review_rect(group, page) is None
+    assert _review_rect(dict(group, text_rect=[30, 30, 140, 155]), page) == pdf.Rect(30, 30, 140, 155)
+    for rect in [[0, -1, 120, 100], [50, 50, 50, 50], [130, 160, 200, 180],
+                 [1, 2, 3], [0, 0, float('nan'), 100], [True, 0, 100, 100]]:
+        with pytest.raises(ValueError):
+            _review_rect(dict(group, text_rect=rect), page)

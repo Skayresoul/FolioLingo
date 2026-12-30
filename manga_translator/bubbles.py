@@ -155,6 +155,21 @@ def _tilted_text(layer, area, quad, text, font, limit, language):
         layer.show_pdf_page(target, art, 0, rotate=math.degrees(angle))
     return size
 
+def _review_rect(group, page_rect):
+    """Keep the lettering frame separate from the original OCR ink mask."""
+    bounds = group.get("text_rect")
+    if bounds is None:
+        return None
+    if (not isinstance(bounds, list) or len(bounds) != 4 or not all(
+            type(v) in (int, float) and abs(v) <= 1e7 and math.isfinite(v) for v in bounds)):
+        raise ValueError("Некорректная область перевода.")
+    rect = pdf.Rect(bounds)
+    if (rect.is_empty or not page_rect.contains(rect)
+            or not rect.intersects(pdf.Rect(group["box"]))):
+        raise ValueError("Область перевода должна пересекать исходную реплику и оставаться на странице.")
+    return rect
+
+
 def _compose(layers, rgb, data, rows, note, *, font="comic", scale=1.0, language=""):
     number, groups = data["number"], data["groups"]
     layer = layers.new_page(width=rgb.shape[1], height=rgb.shape[0])
@@ -170,6 +185,9 @@ def _compose(layers, rgb, data, rows, note, *, font="comic", scale=1.0, language
         if area is None:
             note(f"{label} — не удалось отделить буквы от рисунка. Сохранён оригинал.")
             continue
+        frame = _review_rect(group, layer.rect)
+        if frame is not None:
+            area.rect, area.widths, area.outline = frame, None, False
         rect, unit = area.rect, area.unit
         try:
 

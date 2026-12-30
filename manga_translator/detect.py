@@ -3,6 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from math import ceil, floor, hypot, isfinite
 import re
+from statistics import median
 from threading import Lock, get_ident
 from unicodedata import bidirectional
 
@@ -218,22 +219,58 @@ def _rows(items, rtl):
         row.append(item)
     yield from sorted(row, key=lambda a: a["box"][0], reverse=rtl)
 
+def _center_x(item):
+    x, _, r, _ = item["box"]
+    return (x + r) / 2
+
 def _columns(items, rtl):
-
-    def center(item):
-        x, _, r, _ = item["box"]
-        return (x + r) / 2
-
     column = []
-    for item in sorted(items, key=center, reverse=rtl):
-        if column and abs(center(item) - anchor) > tolerance:
+    for item in sorted(items, key=_center_x, reverse=rtl):
+        if column and abs(_center_x(item) - anchor) > tolerance:
             yield from sorted(column, key=lambda a: a["box"][1])
             column = []
         if not column:
-            anchor = center(item)
+            anchor = _center_x(item)
             tolerance = (item["box"][2] - item["box"][0]) * .55
         column.append(item)
     yield from sorted(column, key=lambda a: a["box"][1])
+
+def _split_captions(block):
+    """Separate two stacks of centered lines joined by an occasional small word gap."""
+    if len(block) < 6:
+        return (block,)
+    height = median(a["box"][3] - a["box"][1] for a in block)
+    ordered = sorted(block, key=_center_x)
+    gaps = [_center_x(b) - _center_x(a) for a, b in zip(ordered, ordered[1:])]
+    gap = max(gaps)
+    if gap < 2 * height:
+        return (block,)
+    cut = gaps.index(gap) + 1
+    left, right = ordered[:cut], ordered[cut:]
+    # OCR may add a little padding, but a line spanning both stacks rules out a cut.
+    if max(a["box"][2] for a in left) > min(a["box"][0] for a in right) + .25 * height:
+        return (block,)
+    for stack in (left, right):
+        if len(stack) < 3 or _center_x(stack[-1]) - _center_x(stack[0]) > .5 * height:
+            return (block,)
+        stack.sort(key=lambda a: a["box"][1])
+        for a, b in zip(stack, stack[1:]):
+            _, top, _, bottom = a["box"]
+            if b["box"][1] < (top + bottom) / 2 or not _neighbors(a, b):
+                return (block,)
+    # Repeated pairs of adjacent words can form two apparent stacks in one caption.
+    touches = sum(_neighbors(a, b) for a in left for b in right)
+    if 2 * touches >= min(len(left), len(right)):
+        return (block,)
+    return left, right
+
+def _ordered_blocks(block, rtl):
+    if any(_vertical(a["box"], a["text"]) for a in block):
+        yield list(_columns(block, rtl))
+        return
+    for caption in _split_captions(block):
+        script_rtl = any(bidirectional(c) in ("R", "AL") for a in caption for c in a["text"])
+        yield list(_rows(caption, script_rtl))
 
 def group_lines(lines: list[dict], direction: str = "rtl") -> list[dict]:
 
@@ -249,17 +286,12 @@ def group_lines(lines: list[dict], direction: str = "rtl") -> list[dict]:
             for i in range(len(remaining) - 1, -1, -1):
                 if _neighbors(seed, remaining[i]):
                     block.append(remaining.pop(i))
-        if any(_vertical(a["box"], a["text"]) for a in block):
-            block = list(_columns(block, rtl))
-        else:
-
-            script_rtl = any(bidirectional(c) in ("R", "AL") for a in block for c in a["text"])
-            block = list(_rows(block, script_rtl))
-        xs, ys, rs, bs = zip(*(a["box"] for a in block))
-        groups.append(dict(
-            ids=[a["id"] for a in block],
-            box=[min(xs), min(ys), max(rs), max(bs)],
-            source=_join_text(a["text"] for a in block),
-            confidence=round(sum(a["confidence"] for a in block) / len(block), 4),
-        ))
+        for caption in _ordered_blocks(block, rtl):
+            xs, ys, rs, bs = zip(*(a["box"] for a in caption))
+            groups.append(dict(
+                ids=[a["id"] for a in caption],
+                box=[min(xs), min(ys), max(rs), max(bs)],
+                source=_join_text(a["text"] for a in caption),
+                confidence=round(sum(a["confidence"] for a in caption) / len(caption), 4),
+            ))
     return list(_rows(groups, rtl))

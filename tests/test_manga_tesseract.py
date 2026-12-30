@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from manga_translator import detect, tesseract as tess
 
@@ -167,6 +167,70 @@ class TesseractTests(unittest.TestCase):
             page.append(dict(id=3, text="LASTTRAIN", confidence=.75, box=[10, 90, 120, 114]))
             self.assertEqual(tess.refine_capitals(self.image, page), page)
             probe.assert_called_once()
+
+    def test_small_antialiased_dialogue_in_both_polarities(self):
+        if "eng" not in tess.available_languages():
+            self.skipTest("No local Tesseract English pack")
+        font = ImageFont.load_default(size=10)
+        page = Image.new("L", (140, 60), "white")
+        draw = ImageDraw.Draw(page)
+        lines = []
+        captions = ["THIS MORNING", "SEE YOU!"]
+        for i, caption in enumerate(captions):
+            pos = (10, 10 + i * 30)
+            draw.text(pos, caption, font=font, fill="black")
+            x, y, r, b = draw.textbbox(pos, caption, font=font)
+            lines.append(dict(id=i, text=caption.replace(" ", ""), confidence=.8,
+                              box=[x-2, y-2, r+2, b+2]))
+        for image in (page, ImageOps.invert(page)):
+            result = tess.recognize_lines(image, lines, "eng")
+            self.assertEqual([line["text"] for line in result], captions)
+
+    def test_outline_background_between_words_is_not_a_vertical_letter(self):
+        tile = Image.new("L", (144, 40), "white")
+        draw = ImageDraw.Draw(tile)
+        for x in (4, 28, 88, 112):
+            draw.rectangle((x, 4, x+19, 35), fill=0)
+        draw.line((51, 0, 85, 0), fill=0)
+        draw.line((68, 0, 68, 39), fill=0)
+        draw.line((51, 39, 85, 39), fill=0)
+        draw.rectangle((136, 0, 140, 39), fill=0)
+        for image in (tile, ImageOps.invert(tile)):
+            cleaned = tess._lettering(image)
+            self.assertEqual(cleaned.getpixel((68, 20)), 255)
+            self.assertEqual(cleaned.getpixel((138, 20)), 0)
+            self.assertEqual(cleaned.getpixel((95, 20)), 0)
+
+    def test_english_recheck_keeps_names_sounds_and_reliable_readings(self):
+        tile = self.image.convert("L")
+        for hint, confidence, reading, score in (
+            ("AH", .36, "", 0), ("LI", .58, "L}", .28), ("KUN!", .59, "KUN~", .88),
+            ("UNDER-", .76, "UNVER-", .77), ("BEEN IN", .77, "SEEN IN", .80),
+            ("STAND.", .81, "STAND.", .58), ("I NEED HELP", .77, "I", .94),
+            ("HEY!", .86, "H E Y!", .74), ("", 0, "v]", .58), ("", 0, "\\", .78),
+        ):
+            for refine in (False, True):
+                with self.subTest(hint=hint, reading=reading, refine=refine):
+                    line = dict(text=hint, confidence=confidence)
+                    self.assertEqual(tess._english_reading(line, tile, reading, score, True, refine),
+                                     (hint, confidence))
+
+    def test_english_spacing_and_stronger_corrections_survive_recheck(self):
+        tile = self.image.convert("L")
+        for hint, confidence, reading, score, expected in (
+            ("YOU WERESO", .84, "YOU WERE SO", .79, "YOU WERE SO"),
+            ("ITWASME", .89, "IT WAS ME", .92, "IT WAS ME"),
+            ("OHMY!", .89, "OH, MY!", .78, "OH, MY!"),
+            ("I WAS.", .70, "1 WAS.", .79, "I WAS."),
+            ("T R A I N", .72, "TRAIN", .89, "TRAIN"),
+            ("SEEN IN", .65, "BEEN IN", .96, "BEEN IN"),
+            ("", 0, "OH!", .87, "OH!"),
+        ):
+            for refine in (False, True):
+                with self.subTest(hint=hint, reading=reading, refine=refine):
+                    result, _ = tess._english_reading(dict(text=hint, confidence=confidence), tile,
+                                                      reading, score, True, refine)
+                    self.assertEqual(result, expected)
 
     def test_disagreeing_weak_repetitions_are_rejected_but_sound_effects_remain(self):
         lines = [

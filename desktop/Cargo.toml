@@ -1,6 +1,6 @@
 [package]
 name = "manga-desk"
-version = "1.1.1"
+version = "1.1.3"
 edition = "2021"
 publish = false
 
@@ -12,7 +12,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 tempfile = "3"
 ureq = { version = "3", default-features = false, features = ["json"] }
 windows-sys = { version = "0.61", features = [
-    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security",
+    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography",
     "Win32_System_DataExchange", "Win32_System_JobObjects", "Win32_System_LibraryLoader",
     "Win32_System_Memory", "Win32_System_Threading", "Win32_UI_Controls",
     "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse",

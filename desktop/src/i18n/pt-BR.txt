@@ -103,7 +103,7 @@ Não foi possível abrir o processamento em lote.
 Há alterações não salvas. Descartar e continuar?
 Nenhum texto encontrado.
 Salvando PDF…
-Local LLM · Os arquivos são processados neste computador
+Hy-MT3-7B · Modo Eco · Tradução local
 Traduzir e salvar PDF
 Salvar PDF
 Atualizar PDF
@@ -169,7 +169,7 @@ Escolha TXT, MD ou PDF.
 O leitor de documentos foi fechado.
 O leitor não responde. Confira Python e requirements-manga.txt.
 Tradução cancelada.
-O arquivo models/translation.gguf está ausente. Reinicie o FolioLingo.
+O arquivo models/Hy-MT3-7B-Q4_K_M.gguf está ausente. Reinicie o FolioLingo.
 Não foi possível carregar o mecanismo de tradução. Verifique a memória disponível e reinicie o FolioLingo.
 O mecanismo levou mais de três minutos para iniciar.
 O mecanismo ainda não está pronto.
@@ -247,7 +247,7 @@ Resposta do servidor de tradução HTTP
 Confira o mecanismo e o contexto.
 O mecanismo não responde.
 Configurando o FolioLingo
-Local LLM · A primeira instalação exige o download de vários gigabytes. Depois, você poderá traduzir mesmo sem internet.
+Local LLM · O download inclui o Hy-MT3-7B e tem cerca de 6 GB. Depois, você poderá traduzir sem internet.
 Verificando componentes
 Instalando o Python
 Instalando bibliotecas
