@@ -103,7 +103,7 @@ No se pudo abrir la ventana de lotes.
 Hay cambios sin guardar. ¿Descartarlos y continuar?
 No se encontró texto.
 Guardando PDF…
-Local LLM · Los archivos se procesan en este equipo
+Hy-MT3-7B · Modo Eco · Traducción local
 Traducir y guardar PDF
 Guardar PDF
 Actualizar PDF
@@ -169,7 +169,7 @@ Se necesita la carpeta del proyecto con manga_translator.
 Se cerró el lector de documentos.
 El lector no responde. Revisa Python y requirements-manga.txt.
 Traducción cancelada.
-Falta el archivo models/translation.gguf. Reinicia FolioLingo.
+Falta el archivo models/Hy-MT3-7B-Q4_K_M.gguf. Reinicia FolioLingo.
 No se pudo cargar el motor de traducción. Comprueba la memoria disponible y reinicia FolioLingo.
 El motor tardó más de tres minutos en iniciar.
 El motor aún no está listo.
@@ -247,7 +247,7 @@ Respuesta del servidor de traducción HTTP
 Revisa el motor y el contexto.
 El motor no responde.
 Configurando FolioLingo
-Local LLM · La primera instalación requiere descargar varios gigabytes. Después podrás traducir sin conexión.
+Local LLM · Se descargarán unos 6 GB, incluido Hy-MT3-7B. Después podrás traducir sin conexión.
 Comprobando componentes
 Instalando Python
 Instalando bibliotecas

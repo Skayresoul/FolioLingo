@@ -103,7 +103,7 @@ PDF 文档 (*.pdf)
 译文有未保存的修改。要放弃修改并继续吗？
 未找到文本。
 正在保存 PDF…
-Local LLM · 文件在此计算机上处理
+Hy-MT3-7B · 节能模式 · 本地翻译
 翻译并保存 PDF
 保存 PDF
 更新 PDF
@@ -169,7 +169,7 @@ UTF-16 文件已损坏。
 文档读取程序已退出。
 文件处理程序无响应。请检查 Python 和 requirements-manga.txt。
 翻译已取消。
-缺少 models/translation.gguf 文件。请重启 FolioLingo。
+缺少 models/Hy-MT3-7B-Q4_K_M.gguf 文件。请重启 FolioLingo。
 无法加载翻译引擎。请检查可用内存并重启 FolioLingo。
 翻译引擎未能在三分钟内加载完成。
 翻译引擎尚未加载。
@@ -247,7 +247,7 @@ PDF 排版中
 请检查翻译引擎和上下文。
 翻译引擎无响应。
 正在设置 FolioLingo
-Local LLM · 首次安装需要下载数 GB 的文件。安装完成后即可离线翻译。
+Local LLM · 将下载约 6 GB 的文件，包括 Hy-MT3-7B。完成后即可离线翻译。
 正在检查组件
 正在安装 Python
 正在安装依赖库

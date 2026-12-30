@@ -103,7 +103,7 @@ Could not open the batch dialog.
 You have unsaved translation edits. Discard them and continue?
 No text found.
 Saving PDF…
-Local LLM · Files are processed on this computer
+Hy-MT3-7B · Eco mode · On-device translation
 Translate and save PDF
 Save PDF
 Update PDF
@@ -169,7 +169,7 @@ This format requires the project folder with the manga_translator module.
 The document reader closed.
 The document reader is not responding. Check Python and requirements-manga.txt.
 Translation cancelled.
-The file models/translation.gguf is missing. Restart FolioLingo.
+The file models/Hy-MT3-7B-Q4_K_M.gguf is missing. Restart FolioLingo.
 Could not load the translation engine. Check available memory and restart FolioLingo.
 The translation engine took longer than three minutes to start.
 The translation engine is not loaded yet.
@@ -247,7 +247,7 @@ Translation server returned HTTP
 Check the translation engine and context.
 No response from the translation engine.
 Setting up FolioLingo
-Local LLM · The first setup downloads several gigabytes. After setup you can translate offline.
+Local LLM · Setup downloads about 6 GB, including Hy-MT3-7B. You can then translate offline.
 Checking components
 Installing Python
 Installing libraries
