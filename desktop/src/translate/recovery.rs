@@ -60,6 +60,26 @@ fn protected(mut data: Vec<u8>, encrypt: bool) -> io::Result<Vec<u8>> {
     }
 }
 
+pub(super) fn replace_checkpoint(
+    mut tmp: tempfile::NamedTempFile,
+    path: &std::path::Path,
+) -> io::Result<()> {
+    let mut delays = [25, 50, 100, 200, 400].into_iter();
+    loop {
+        match tmp.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(err) if matches!(err.error.raw_os_error(), Some(5 | 32 | 33)) => {
+                let Some(ms) = delays.next() else {
+                    return Err(err.error);
+                };
+                tmp = err.file;
+                std::thread::sleep(std::time::Duration::from_millis(ms));
+            }
+            Err(err) => return Err(err.error),
+        }
+    }
+}
+
 impl Recovery {
     pub(crate) fn for_book(
         stamp: &str,
@@ -100,8 +120,7 @@ impl Recovery {
         let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
         tmp.write_all(&bytes)?;
         tmp.as_file().sync_data()?;
-        tmp.persist(&self.0)?;
-        Ok(())
+        replace_checkpoint(tmp, &self.0)
     }
 
     pub(crate) fn clear(self) {
@@ -113,6 +132,29 @@ impl Recovery {
 mod tests {
     use super::*;
     use crate::{translate::resume, Page};
+
+    #[test]
+    fn brief_reader_lock_does_not_lose_a_checkpoint() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("progress.dat");
+        fs::write(&file, b"old").unwrap();
+        let mut tmp = tempfile::NamedTempFile::new_in(temp.path()).unwrap();
+        tmp.write_all(b"new").unwrap();
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&file)
+            .unwrap();
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(60));
+                drop(lock);
+            });
+            replace_checkpoint(tmp, &file).unwrap();
+        });
+        assert_eq!(fs::read(file).unwrap(), b"new");
+    }
 
     #[test]
     fn interrupted_book_survives_restart_under_current_windows_account() {

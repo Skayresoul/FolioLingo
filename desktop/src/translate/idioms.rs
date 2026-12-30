@@ -2,12 +2,28 @@ const LIMIT: usize = 3;
 type Rule = (&'static [&'static str], &'static str);
 
 const EN: &[Rule] = &[
+    (&[" got a sec ", " have a sec ", " got a second ", " got a minute ", " have a minute "],
+     "Got a sec? — «Есть минутка?», «Можно тебя на секунду?» при просьбе поговорить."),
     (&[" hit the books ", " hitting the books "],
      "Hit the books — «сесть за учебники», «взяться за учёбу». В вопросе с yet — «уже начал готовиться?»"),
     (&[" spill the beans ", " spilled the beans ", " spilling the beans "],
      "Spill the beans о тайне — «проболтаться», «всё выложить». Don't spill the beans — «не проболтайся»."),
     (&[" count me in ", " count me out "], "В ответ на приглашение count me in — «я с вами», count me out — «я пас»."),
-    (&[" pulling my leg ", " pulling your leg "], "Pull someone's leg — «разыгрывать», «подшучивать»."),
+    (&[" cut me some slack ", " cut me a little slack ", " give me some slack "],
+     "Cut me some slack! — «Ну не будь так строг!», «Дай мне передышку!» или «Да хорош уже!». Это просьба о снисхождении."),
+    (&[" make it up to you ", " make it up to her ", " make it up to him "],
+     "Make it up to someone — «загладить вину», «исправиться». Обещание после извинения — «Я исправлюсь, обещаю!» или «Я всё исправлю»."),
+    (&[" stood me up ", " stand me up "],
+     "You stood me up — «Ты не пришёл!», «Ты меня продинамил!» или «Я зря тебя ждал!». Речь о несостоявшейся встрече."),
+    (&[" got your back ", " have your back "],
+     "I've got your back — «Я тебя прикрою», «Можешь на меня рассчитывать»."),
+    (&[" here goes nothing "], "Перед рискованной попыткой Here goes nothing! — «Была не была!», «Ну, поехали!»."),
+    (&[" no sweat "], "No sweat — «Без проблем», «Легко!». В ответ на благодарность — «Не за что»."),
+    (&[" youre grounded ", " you are grounded "], "Когда родитель наказывает ребёнка, you're grounded — «ты наказан», «теперь сидишь дома»."),
+    (&[" no buts "], "No buts! — «Никаких но!»"),
+    (&[" kidding me ", " youre kidding ", " gotta be kidding "], "Kidding в ответ на новость — «Ты шутишь?», «Да ладно!»"),
+    (&[" you had one job "], "You had one job! — упрёк «От тебя требовалось только одно!»"),
+    (&[" well duh "], "Well, duh — насмешливо «А то!», «А ты как думал?»"),
     (&[" out like a light "], "Out like a light про человека — «сразу вырубился», «уснул как убитый»."),
     (&[" my lips are sealed "], "My lips are sealed — обещание «я ни слова», «буду нем как рыба», «могила!»."),
     (&[" wait for me ", " wait for us ", " wait up "],
@@ -65,6 +81,8 @@ const EN: &[Rule] = &[
 ];
 
 const ZH: &[Rule] = &[
+    (&["放我鸽子", "放我鴿子", "放鸽子", "放鴿子"], "放鸽子 о встрече — «продинамить», «не прийти». 别放我鸽子 — «Только не подведи меня!»."),
+    (&["开玩笑", "開玩笑"], "开玩笑 — «шутить». В ответ на новость — «Ты шутишь?»."),
     (
         &["吃土"],
         "吃土 о деньгах — «сидеть без гроша», «совсем на мели».",
@@ -105,6 +123,9 @@ const ZH: &[Rule] = &[
 ];
 
 const JA: &[Rule] = &[
+    (&["おごり", "奢り"], "В кафе 私のおごり — «Я угощаю», «С меня»."),
+    (&["しょうがない", "仕方ない"], "しょうがない — «ничего не поделаешь», при уступке «ну ладно уж»."),
+    (&["お疲れさま", "お疲れ様"], "お疲れさま в конце работы — «Спасибо за работу!», при прощании — «До завтра!», выбирай по ситуации."),
     (
         &["やばい", "ヤバい", "ヤバイ"],
         "やばい — тревога «Дело плохо!», восторг «Вот это да!»",
@@ -153,6 +174,39 @@ fn english(text: &str) -> (String, bool) {
     (line, stutter)
 }
 
+pub(super) fn wordplay<'a>(
+    text: &str,
+    mut other_lines: impl Iterator<Item = &'a str>,
+) -> Option<&'static str> {
+    let line = english(text).0;
+    let (idiom, echoes, hint): (&str, &[&str], &str) = if [
+        " was a piece of cake ",
+        " is a piece of cake ",
+        " its a piece of cake ",
+        " be a piece of cake ",
+    ]
+    .iter()
+    .any(|s| line.contains(s))
+    {
+        (" piece of cake ", &[" ate ", " eat ", " eaten ", " baked ", " slice "],
+          "Игра слов на двух значениях piece of cake. Передай лёгкость и обязательно упомяни торт в этой же реплике, например «проще, чем съесть кусок торта».")
+    } else if line.contains(" spill the beans ") {
+        (" spill the beans ", &[" soup ", " cook ", " eat ", " ate ", " dinner "],
+          "В соседней реплике речь о еде. Проверь двойной смысл spill the beans и сохрани упоминание фасоли, если это часть шутки.")
+    } else {
+        return None;
+    };
+    let noun = idiom.split_whitespace().last()?;
+    other_lines
+        .any(|other| {
+            let adjacent = english(other).0;
+            adjacent.split_whitespace().any(|word| word == noun)
+                && !adjacent.contains(idiom)
+                && echoes.iter().any(|key| adjacent.contains(key))
+        })
+        .then_some(hint)
+}
+
 pub(super) fn scene_hint(
     source: &str,
     text: &str,
@@ -166,6 +220,29 @@ pub(super) fn scene_hint(
         return None;
     }
     let line = english(text).0;
+    if matches!(
+        line.as_str(),
+        " youd better " | " you had better " | " you better "
+    ) {
+        return Some("Отдельная реплика You’d better. в ответ на обещание — «Смотри у меня!», «Ну уж постарайся» или «Очень на это надеюсь». Сохрани степень угрозы.");
+    }
+    if line.contains(" piece of cake ") {
+        let scene = format!("{}{}{}", english(previous).0, line, english(next).0);
+        if [
+            " easy ",
+            " hard ",
+            " simple ",
+            " exam ",
+            " test ",
+            " fail ",
+            " supposed to be ",
+        ]
+        .iter()
+        .any(|k| scene.contains(k))
+        {
+            return Some("A piece of cake о задании — «проще простого». Если шутка строится на торте, свяжи оба смысла фразой «проще, чем съесть кусок торта».");
+        }
+    }
     if ![" buy it ", " bought it ", " buying it "]
         .iter()
         .any(|k| line.contains(k))
@@ -269,7 +346,27 @@ pub(super) fn hints(source: &str, target: &str, text: &str) -> Vec<&'static str>
 
 #[cfg(test)]
 mod tests {
-    use super::{hints, scene_hint};
+    use super::{hints, scene_hint, wordplay};
+
+    #[test]
+    fn detects_a_literal_echo_in_the_same_scene() {
+        assert!(wordplay(
+            "It was a piece of cake!",
+            ["Really?", "I ate the cake!"].into_iter()
+        )
+        .is_some());
+        assert!(wordplay("Want a piece of cake?", ["I ate the cake!"].into_iter()).is_none());
+        assert!(wordplay("It's a piece of cake!", ["I ate a pancake."].into_iter()).is_none());
+    }
+
+    #[test]
+    fn advice_and_standalone_warnings_are_different() {
+        assert!(scene_hint("auto", "YOU’D BETTER!", "I promise.", "").is_some());
+        assert!(scene_hint("auto", "You'd better go.", "", "").is_none());
+        assert!(scene_hint("auto", "I'd like a piece of cake.", "Coffee?", "").is_none());
+        assert!(scene_hint("auto", "It's a piece of cake.", "The test?", "").is_some());
+        assert_eq!(hints("en", "ru", "You're pulling my leg!").len(), 1);
+    }
 
     #[test]
     fn shopping_and_deception_use_distinct_context() {
