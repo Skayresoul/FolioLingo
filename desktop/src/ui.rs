@@ -116,6 +116,27 @@ pub const LANGUAGES: &[(&str, &str)] = &[
     ("Хинди", "hi"),
 ];
 
+fn detection_caption((code, confidence): (&str, f64)) -> Option<String> {
+    if !(0.0..=1.0).contains(&confidence) {
+        return None;
+    }
+    let name = match code {
+        "mixed" => tr("Несколько языков"),
+        "zh" | "zh-CN" => tr("Китайский · упрощённый"),
+        "zh-TW" => tr("Китайский · традиционный"),
+        "auto" => return None,
+        _ => tr(LANGUAGES.iter().find(|(_, lang)| *lang == code)?.0),
+    };
+    let level = if confidence >= 0.85 {
+        tr("Авто · Высокая уверенность")
+    } else if confidence >= 0.60 {
+        tr("Авто · Средняя уверенность")
+    } else {
+        tr("Авто · Низкая уверенность")
+    };
+    Some(format!("{}\n{level}\n{name}", tr("Определить язык")))
+}
+
 pub enum Event {
     Click(i32),
     Edited(i32),
@@ -419,7 +440,26 @@ impl Window {
         }
     }
     pub fn text(&self, id: i32) -> String {
-        unsafe { title(self.child(id)) }
+        let mut text = unsafe { title(self.child(id)) };
+        // The first line is the selection. Page-specific labels never enter OCR or translation.
+        if id == FROM {
+            if let Some(end) = text.find('\n') {
+                text.truncate(end);
+            }
+        }
+        text
+    }
+    pub fn show_detection(&self, detected: Option<(&str, f64)>) {
+        let caption = unsafe { title(self.child(FROM)) };
+        let auto = tr("Определить язык");
+        if caption.lines().next() != Some(auto) {
+            return;
+        }
+        let hint = detected.and_then(detection_caption);
+        let next = hint.as_deref().unwrap_or(auto);
+        if caption != next {
+            self.set(FROM, next);
+        }
     }
     pub fn set(&self, id: i32, text: &str) {
         unsafe {
@@ -711,6 +751,68 @@ impl Drop for Window {
     fn drop(&mut self) {
         unsafe {
             DestroyWindow(self.0);
+        }
+    }
+}
+
+#[test]
+fn language_hint_tracks_pages_without_changing_auto_selection() {
+    use crate::{App, Document, Page};
+    let mut app = App::new(Window::new().unwrap());
+    let pages = ["駅まで", "你好", "Hi!"]
+        .into_iter()
+        .enumerate()
+        .map(|(i, text)| Page {
+            number: i + 1,
+            text: text.into(),
+        })
+        .collect();
+    app.doc = Document::new(pages, None);
+    app.doc.layout = Some(std::sync::Arc::new(serde_json::json!({
+        "pages": [
+            {"language":{"code":"ja","confidence":0.91},"groups":[{"source":"駅まで"}]},
+            {"language":{"code":"zh-Hant","confidence":0.42},"groups":[{"source":"你好"}]},
+            {"groups":[{"source":"Hi!"}]}
+        ]
+    })));
+    let caption = |app: &App| unsafe { title(app.ui.child(FROM)) };
+    app.render();
+    assert!(caption(&app).ends_with("Авто · Высокая уверенность\nЯпонский"));
+    assert_eq!(app.settings().from, "auto");
+    app.editor = true;
+    app.click(NEXT);
+    assert!(caption(&app).ends_with("Авто · Низкая уверенность\nКитайский · традиционный"));
+    app.click(LOCALE_BASE + 2);
+    assert!(caption(&app).ends_with("Auto · Low confidence\nChinese · Traditional"));
+    assert_eq!(app.settings().from, "auto");
+    app.click(NEXT);
+    assert_eq!(caption(&app), "Detect language");
+    app.click(PREV);
+    app.ui.set(SOURCE, "Hello");
+    assert!(app.doc.edits(&app.ui, SOURCE));
+    app.update();
+    assert_eq!(caption(&app), "Detect language");
+    app.click(PREV);
+    assert!(caption(&app).ends_with("Japanese"));
+    app.ui.set(FROM, "English");
+    app.render();
+    assert_eq!(caption(&app), "English");
+    assert_eq!(app.settings().from, "en");
+}
+
+#[test]
+fn detection_labels_are_localized_and_ignore_unusable_metadata() {
+    for i in 1..crate::i18n::COUNT {
+        assert!(crate::i18n::set(i));
+        let caption = detection_caption(("mixed", 0.7)).unwrap();
+        assert!(caption.ends_with(tr("Несколько языков")));
+        assert!(caption.contains(tr("Авто · Средняя уверенность")));
+        assert_eq!(
+            detection_caption(("zh", 0.9)),
+            detection_caption(("zh-Hans", 0.9))
+        );
+        for invalid in [("und", 0.9), ("auto", 0.9), ("ru", -0.1), ("ja", 1.1)] {
+            assert!(detection_caption(invalid).is_none());
         }
     }
 }

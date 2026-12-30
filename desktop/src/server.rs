@@ -130,7 +130,7 @@ impl Server {
         self.process.clone()
     }
 
-    fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.process.stop();
         self.state = State::Idle;
         self.authorization.clear();
@@ -162,7 +162,9 @@ impl Server {
                 "-np",
                 "1",
                 "-ngl",
-                if self.cuda { "99" } else { "0" },
+                if self.cuda { "auto" } else { "0" },
+                "--cache-ram",
+                "256",
             ])
             .args([
                 "-t",
@@ -521,12 +523,17 @@ mod tests {
         let key = std::env::var("FOLIOLINGO_TEST_KEY").unwrap();
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).unwrap();
         let mut posts = 0;
-        for stream in listener.incoming() {
+        'clients: for stream in listener.incoming() {
             let mut socket = stream.unwrap();
             let mut reader = BufReader::new(&socket);
             let mut headers = String::new();
             while !headers.ends_with("\r\n\r\n") {
-                assert!(reader.read_line(&mut headers).unwrap() > 0);
+                match reader.read_line(&mut headers) {
+                    Ok(0) => continue 'clients,
+                    Ok(_) => {}
+                    Err(err) if peer_closed(&err) => continue 'clients,
+                    Err(err) => panic!("request headers: {err}"),
+                }
             }
             assert!(headers.contains(&format!("Bearer {key}")));
             let body = if headers.starts_with("GET /v1/models ") {
@@ -557,13 +564,26 @@ mod tests {
                     _ => r#"{"choices":[{"message":{"content":"ok"}}]}"#,
                 }
             };
-            write!(
+            if let Err(err) = write!(
                 socket,
                 "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
                 body.len()
-            )
-            .unwrap();
+            ) {
+                assert!(
+                    headers.starts_with("GET /v1/models ") && peer_closed(&err),
+                    "{err}"
+                );
+            }
         }
+    }
+
+    fn peer_closed(err: &io::Error) -> bool {
+        matches!(
+            err.kind(),
+            io::ErrorKind::ConnectionAborted
+                | io::ErrorKind::ConnectionReset
+                | io::ErrorKind::BrokenPipe
+        )
     }
 
     fn fake_server(root: &std::path::Path, spawn: TestSpawn) -> Server {
@@ -574,6 +594,20 @@ mod tests {
         server.test_spawn = Some(spawn);
         server.ensure_ready(&AtomicBool::new(false)).unwrap();
         server
+    }
+
+    #[test]
+    fn abandoned_probe_does_not_terminate_the_test_engine() {
+        let root = tempfile::tempdir().unwrap();
+        let mut server = fake_server(root.path(), |_, port, key| fake_child("ok", port, key));
+        let port = server.process.running_port().unwrap().unwrap();
+        drop(std::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap());
+        assert_eq!(
+            server.chat("", "test", &AtomicBool::new(false)).unwrap(),
+            "ok"
+        );
+        assert_eq!(server.process.running_port().unwrap(), Some(port));
+        assert!(server.cuda);
     }
 
     #[test]
@@ -685,7 +719,7 @@ mod tests {
         let cmd = server.command(37201, "test-key");
         assert!(std::path::Path::new(cmd.get_program()).ends_with(CUDA_SERVER));
         let args = cmd.get_args().collect::<Vec<_>>();
-        assert!(args.windows(2).any(|a| a == ["-ngl", "99"]));
+        assert!(args.windows(2).any(|a| a == ["-ngl", "auto"]));
         assert!(args.windows(2).any(|a| a == ["-np", "1"]));
     }
 
@@ -766,6 +800,8 @@ mod tests {
                 "1",
                 "-ngl",
                 "0",
+                "--cache-ram",
+                "256",
                 "-t",
                 "3",
                 "-tb",

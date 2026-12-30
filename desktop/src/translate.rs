@@ -7,6 +7,8 @@ use std::fmt;
 
 mod east;
 mod idioms;
+mod quality;
+use quality::copied_caption;
 pub(crate) mod recovery;
 mod spacing;
 
@@ -66,6 +68,7 @@ fn usage_notes(
     lines: &[Line<'_>],
     before: &Context,
     after: &str,
+    glossary: &str,
 ) -> Map<String, Value> {
     let mut notes = Map::new();
     debug_assert!(russian(target));
@@ -80,10 +83,22 @@ fn usage_notes(
         let next = lines
             .get(index + 1)
             .map_or_else(|| after.lines().next().unwrap_or(""), |l| l.text);
-        for hint in idioms::scene_hint(source, line.text, previous, next)
-            .into_iter()
-            .chain(idioms::hints(source, "ru", line.text))
-        {
+        let others = lines.iter().filter(|l| l.id != line.id).map(|l| l.text);
+        let pun = if glossary.is_empty() && (source == "auto" || source.starts_with("en")) {
+            idioms::wordplay(line.text, others)
+        } else {
+            None
+        };
+        let hints = if let Some(hint) = pun {
+            vec![hint]
+        } else {
+            let mut hints = idioms::hints(source, "ru", line.text);
+            if let Some(hint) = idioms::scene_hint(source, line.text, previous, next) {
+                hints.insert(0, hint);
+            }
+            hints
+        };
+        for hint in hints {
             let length = hint.chars().count();
             if length <= budget {
                 budget -= length;
@@ -184,23 +199,6 @@ struct Translation {
     original: bool,
 }
 
-fn copied_caption(target: &str, source: &str, draft: &str) -> bool {
-    if !matches!(
-        target,
-        "ru" | "uk" | "ja" | "zh-Hans" | "zh-Hant" | "ko" | "ar" | "he" | "hi" | "th"
-    ) || !source.eq_ignore_ascii_case(draft)
-        || source.contains(['@', '/', '_'])
-        || source.chars().any(|c| c.is_alphabetic() && !c.is_ascii())
-    {
-        return false;
-    }
-    let letters = source.chars().filter(char::is_ascii_alphabetic).count();
-    letters >= 2
-        && (source.ends_with(['!', '?', '…'])
-            || source.ends_with("...")
-            || source.split_whitespace().count() >= 3)
-}
-
 fn parse(raw: &str, lines: &[Line<'_>]) -> Option<Vec<Translation>> {
     let mut raw = raw.trim();
     for fence in ["\x60\x60\x60", "~~~"] {
@@ -294,7 +292,14 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
             if printed_in_caps(lines) {
                 system.push_str("\nВся страница набрана прописными. Пиши обычным регистром, как «Уже утро?» и «Ха-ха!». Сохрани аббревиатуры и имена.");
             }
-            let notes = usage_notes(self.source, self.target, lines, before, after);
+            let notes = usage_notes(
+                self.source,
+                self.target,
+                lines,
+                before,
+                after,
+                self.glossary,
+            );
             if !notes.is_empty() {
                 data["idioms"] = Value::Object(notes);
             }
@@ -303,6 +308,12 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
         east::guide(lines, self.target, &mut data, &mut system);
         if let Some(draft) = draft {
             system.push_str(if ru { RUSSIAN_EDIT } else { EDIT });
+            for (line, result) in lines.iter().zip(draft) {
+                let missing = quality::missing_literals(line.text, &result.text);
+                if !missing.is_empty() {
+                    data["preserve"][line.id.to_string()] = json!(missing);
+                }
+            }
             if self.target == "ja" {
                 for line in lines.iter().filter(|l| east::negative_question(l.text)) {
                     system.push_str(&format!("\n{}番は「没…吧？」という否定の確認です。肯定の「～でしょ？」に反転していれば、否定の「～じゃないよね？」等に修正してください。", line.id));
@@ -362,12 +373,12 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
                 }]);
             }
             let (left, right) = lines.split_at(lines.len() / 2);
-            let mut context = Context::new();
+            let mut context = before.clone();
             let mut result = self.batch(left, &context, prefix(right[0].text, 120))?;
             for (line, translated) in left.iter().zip(&result) {
                 remember(&mut context, line, translated);
             }
-            result.extend(self.batch(right, &context, "")?);
+            result.extend(self.batch(right, &context, after)?);
             return Ok(result);
         };
         let check: Vec<bool> = output
@@ -376,6 +387,7 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
             .map(|(i, draft)| {
                 let original = lines[i].text;
                 copied_caption(self.target, original, &draft.text)
+                    || !quality::missing_literals(original, &draft.text).is_empty()
                     || east::suspect(self.source, self.target, original, &draft.text)
                     || (draft.uncertain
                         && ((russian(self.target)
@@ -386,7 +398,12 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
         if self.polish || check.contains(&true) {
             if let Some(edited) = self.request(lines, before, after, Some(&output))? {
                 for (i, (draft, edit)) in output.iter_mut().zip(edited).enumerate() {
+                    let original = lines[i].text;
                     if (self.polish || check[i])
+                        && !(draft.text == original
+                            && quality::already_russian(self.source, self.target, original))
+                        && !quality::loses_script(self.target, &draft.text, &edit.text)
+                        && quality::missing_literals(original, &edit.text).is_empty()
                         && !east::suspect(self.source, self.target, lines[i].text, &edit.text)
                         && (!copied_caption(self.target, lines[i].text, &edit.text)
                             || copied_caption(self.target, lines[i].text, &draft.text))
@@ -399,6 +416,11 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
                 for (i, draft) in output.iter_mut().enumerate() {
                     draft.uncertain |= self.polish || check[i];
                 }
+            }
+        }
+        for (line, draft) in lines.iter().zip(&mut output) {
+            if quality::added_language_label(self.source, self.target, line.text, &draft.text) {
+                draft.text = line.text.to_owned();
             }
         }
         Ok(output)
@@ -454,10 +476,14 @@ impl Checkpoint {
         };
         let mut f =
             tempfile::NamedTempFile::new_in(path.parent().unwrap()).map_err(|e| e.to_string())?;
-        serde_json::to_writer(&mut f, self).map_err(|e| e.to_string())?;
+        {
+            use std::io::Write;
+            let mut writer = std::io::BufWriter::new(&mut f);
+            serde_json::to_writer(&mut writer, self).map_err(|e| e.to_string())?;
+            writer.flush().map_err(|e| e.to_string())?;
+        }
         f.as_file().sync_data().map_err(|e| e.to_string())?;
-        f.persist(path).map_err(|e| e.error.to_string())?;
-        Ok(())
+        recovery::replace_checkpoint(f, path).map_err(|e| e.to_string())
     }
 
     pub fn completed(&self) -> usize {
@@ -561,6 +587,12 @@ pub fn resume(
                 .batch(batch, &context, prefix(after, 260))
                 .map_err(|error| format!("Стр. {number}. {error}"))?;
             for (line, mut target) in batch.iter().zip(translated) {
+                if !target.original
+                    && !quality::missing_literals(line.text, &target.text).is_empty()
+                {
+                    quality::restore_literal(line.text, &mut target.text);
+                    target.uncertain = true;
+                }
                 if check_spaces && line.text != target.text {
                     target.text = spacing.separate(&target.text);
                 }
@@ -574,6 +606,11 @@ pub fn resume(
                 } else if copied_caption(engine.target, line.text, &target.text) {
                     warnings.push(format!(
                         "Стр. {number}, реплика {} — осталась в оригинале.",
+                        line.id
+                    ));
+                } else if !quality::missing_literals(line.text, &target.text).is_empty() {
+                    warnings.push(format!(
+                        "Стр. {number}, реплика {} — сверьте код или адрес с оригиналом.",
                         line.id
                     ));
                 } else if east::suspect(engine.source, engine.target, line.text, &target.text) {
@@ -599,11 +636,19 @@ pub fn resume(
             number,
             text: result,
         });
-        saved.context.clone_from(&context);
+        let prior_context = std::mem::replace(&mut saved.context, context.clone());
+        let prior_warnings = saved.warnings.len();
         saved.warnings.extend(warnings);
         saved.translated += successful;
         saved.skipped += skipped;
-        saved.persist()?;
+        if let Err(error) = saved.persist() {
+            saved.output.pop();
+            saved.context = prior_context;
+            saved.warnings.truncate(prior_warnings);
+            saved.translated -= successful;
+            saved.skipped -= skipped;
+            return Err(error);
+        }
     }
     let done = std::mem::take(saved);
     if done.skipped > 0 && done.translated == 0 {
@@ -773,6 +818,69 @@ mod tests {
     }
 
     #[test]
+    fn hy_mt_review_corrects_bad_codes_without_accepting_a_regression() {
+        let mut attempts = 0;
+        let (pages, warnings) = translate(
+            &[page(1, "Wait!\nCode A17-04\nHelp!\nЯ уже тут.")],
+            "auto",
+            "ru",
+            "",
+            true,
+            |system, req| {
+                attempts += 1;
+                let payload = crate::hy_mt::payload(system, req);
+                let prompt = payload["messages"][0]["content"].as_str().unwrap();
+                assert!(prompt.contains("Сохраняй отрицания"));
+                assert!(!prompt.contains("uncertain"));
+                let reply = if attempts == 1 {
+                    json!({"1":"Погоди!","2":"Код A17-05","3":"Помогите!","4":"Я уже тут."})
+                } else {
+                    assert!(prompt.contains("Restore every literal"));
+                    let data: Value = serde_json::from_str(req).unwrap();
+                    assert_eq!(data["preserve"], json!({"2":["A17-04"]}));
+                    json!({"1":"WAIT.","2":"Код A17-04","3":"Help me!","4":"Я уже здесь."})
+                };
+                Ok(crate::hy_mt::normalize(reply.to_string()))
+            },
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(attempts, 2);
+        assert!(warnings.is_empty());
+        assert_eq!(pages[0].text, "Погоди!\nКод A17-04\nПомогите!\nЯ уже тут.");
+    }
+
+    #[test]
+    fn missing_address_is_checked_once_and_a_bad_edit_cannot_replace_correct_text() {
+        let mut attempts = 0;
+        let (pages, warnings) = translate(
+            &[page(9, "Ask a@site.org\nGo to https://example.org")],
+            "en",
+            "ru",
+            "",
+            false,
+            |_, _| {
+                attempts += 1;
+                let next = if attempts == 1 {
+                    json!({"1":"Пиши на a@example.org","2":"Открой https://example.org"})
+                } else {
+                    json!({"1":"Пиши на b@site.org","2":"Открой новый сайт"})
+                };
+                Ok(crate::hy_mt::normalize(next.to_string()))
+            },
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(attempts, 2);
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains("Стр. 9, реплика 1"));
+        assert_eq!(
+            pages[0].text,
+            "Пиши на a@site.org\nОткрой https://example.org"
+        );
+    }
+
+    #[test]
     fn rejects_bad_replies() {
         let lines = split("Hello");
         for raw in [
@@ -914,7 +1022,8 @@ mod tests {
                     return Ok("{}".into());
                 }
                 if data["lines"]["2"] == "next" {
-                    assert_eq!(data["previous"], json!([]));
+                    assert_eq!(data["previous"], json!([["first", "Начало"]]));
+                    assert_eq!(data["following"], "last");
                     return Ok(json!({"lines":{"2":"Дальше"}}).to_string());
                 }
                 let text = if data["lines"]["1"] == "first" {
@@ -948,6 +1057,68 @@ mod tests {
             |_, _| {}
         )
         .is_err());
+    }
+
+    #[test]
+    fn auto_discards_only_new_language_annotations_on_unchanged_text() {
+        let text = "Поехали!\nДо встречи (вечером).\nТочно (русский)\nGoodbye!";
+        let (out, _) = translate(
+            &[page(1, text)],
+            "auto",
+            "ru",
+            "",
+            false,
+            |_, _| {
+                Ok(json!({"lines":{
+                    "1":"Поехали! (русский)",
+                    "2":"До встречи (вечером).",
+                    "3":"Точно (русский) [Russian]",
+                    "4":"Пока!"
+                }})
+                .to_string())
+            },
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(out[0].text, text.replace("Goodbye!", "Пока!"));
+        assert!(!quality::added_language_label(
+            "auto",
+            "ru",
+            "Да",
+            "Да (шёпотом)"
+        ));
+        assert!(!quality::added_language_label(
+            "auto",
+            "ru",
+            "Да",
+            "Нет (русский)"
+        ));
+    }
+
+    #[test]
+    fn failed_checkpoint_write_does_not_advance_progress_or_context() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("progress.json");
+        let mut saved = Checkpoint::recover(&file).unwrap();
+        let pages = [page(1, "Hello"), page(2, "Bye")];
+        let opts = ("en", "ru", "", false);
+        let mut prior = Vec::new();
+        let result = resume(
+            &pages,
+            opts,
+            &mut saved,
+            |_, _| Ok(json!({"lines":{"1":"Привет"}}).to_string()),
+            |index, _| {
+                if index == 2 {
+                    prior = std::fs::read(&file).unwrap();
+                    std::fs::remove_file(&file).unwrap();
+                    std::fs::create_dir(&file).unwrap();
+                }
+            },
+        );
+        assert!(result.is_err());
+        assert_eq!(saved.completed(), 1);
+        assert_eq!(serde_json::to_vec(&saved).unwrap(), prior);
     }
 
     #[test]

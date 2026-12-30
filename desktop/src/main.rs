@@ -115,6 +115,26 @@ impl Document {
             None,
         )
     }
+    fn page_language(&self) -> Option<(&str, f64)> {
+        let page = self.layout.as_ref()?.get("pages")?.get(self.page)?;
+        let detection = page.get("language")?;
+        let text = &self.source[self.page].text;
+        if text.trim().is_empty()
+            || (self.source_edited
+                && !page
+                    .get("groups")?
+                    .as_array()?
+                    .iter()
+                    .map(|g| g["source"].as_str())
+                    .eq(text.lines().map(Some)))
+        {
+            return None;
+        }
+        Some((
+            detection.get("code")?.as_str()?,
+            detection.get("confidence")?.as_f64()?,
+        ))
+    }
     fn edits(&mut self, ui: &Window, id: i32) -> bool {
         let page = if id == SOURCE {
             &mut self.source[self.page]
@@ -235,6 +255,8 @@ impl Work {
                         })?
                 };
                 let pdf = illustrated.map(|(original, layout)| {
+                    // A single book no longer needs the LLM while the PDF renderer is working.
+                    server.lock().unwrap_or_else(|e| e.into_inner()).reset();
                     notify(tr("Сохраняю PDF…").into());
                     jobs::save_illustrated(
                         &mut files,
@@ -406,6 +428,11 @@ impl App {
     }
     fn update(&self) {
         let doc = &self.doc;
+        self.ui.show_detection(if self.batch_output.is_none() {
+            doc.page_language()
+        } else {
+            None
+        });
         let source = &doc.source[doc.page].text;
         let count = source.chars().filter(|c| *c != '\r').count();
         self.ui
@@ -974,7 +1001,7 @@ impl App {
                     tr("Сохранить как…"), tr("PDF с рисунками"), tr("Отменить операцию"),
                     tr("Для PDF с рисунками сохраняйте по одной реплике на строку."),
                     tr("Пустая строка оставляет исходную реплику на месте."),
-                    tr("Для сканов сначала укажите язык оригинала. Переводчик получает только текст.")
+                    tr("Если уверенность низкая, выберите язык оригинала вручную и заново откройте скан. Переводчик получает только текст.")
                 );
                 self.ui.inform(if id == HELP || self.details.is_empty() {
                     &help

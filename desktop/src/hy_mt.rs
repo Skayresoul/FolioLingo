@@ -47,6 +47,10 @@ fn prompt(system: &str, request: &Value, ids: &[&str]) -> String {
          Translate sound effects. Correct obvious OCR errors. Use one string per line.",
     );
 
+    if target == "Russian" {
+        content.push_str("\nПиши по-русски коротко и естественно, как в живом разговоре. По соседним репликам уточняй смысл шуток, род и обращение на ты или вы. Сохраняй отрицания, паузы и запинки. Не добавляй деталей.");
+    }
+
     // The old system prompt ends its output contract with "uncertain". Keep
     // only the appended typography, language and editing guidance, never the
     // incompatible nested output format or its retry instruction.
@@ -76,6 +80,7 @@ fn prompt(system: &str, request: &Value, ids: &[&str]) -> String {
         "following",
         "idioms",
         "times",
+        "preserve",
         "draft",
     ] {
         let value = &request[key];
@@ -91,6 +96,9 @@ fn prompt(system: &str, request: &Value, ids: &[&str]) -> String {
     }
     if context.contains_key("glossary") {
         content.push_str("\nUse the glossary for names and terms, inflecting them naturally.");
+    }
+    if context.contains_key("preserve") {
+        content.push_str("\nRestore every literal in preserve to its matching line. Copy codes and addresses exactly.");
     }
     if context.contains_key("draft") {
         content.push_str("\nCompare the draft to the source. Fix mistakes and omissions, keep accurate translations and return every line.");

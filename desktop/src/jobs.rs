@@ -45,8 +45,7 @@ impl Settings {
         notify: impl Fn(String),
     ) -> Result<(Vec<Page>, Vec<String>), String> {
         let mut engine = server.lock().unwrap_or_else(|e| e.into_inner());
-        notify(tr("Подготовка движка перевода…").into());
-        engine.ensure_ready(cancel)?;
+        let mut ready = false;
         let current = std::cell::Cell::new(0);
         let mut interrupted = None;
         translate::resume(
@@ -54,6 +53,11 @@ impl Settings {
             (&self.from, &self.to, &self.glossary, self.polish),
             checkpoint,
             |system, text| {
+                if !ready {
+                    notify(tr("Подготовка движка перевода…").into());
+                    engine.ensure_ready(cancel)?;
+                    ready = true;
+                }
                 let step = if interrupted == Some(current.get()) {
                     tr("Повторный перевод")
                 } else if text.contains("\"draft\":") {
@@ -360,6 +364,32 @@ fn write_report(folder: &Path, text: &str) -> Result<PathBuf, String> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn punctuation_only_pages_do_not_start_the_model() {
+        let settings = Settings {
+            from: "auto".into(),
+            to: "ru".into(),
+            polish: false,
+            glossary: String::new(),
+            lettering: Lettering::default(),
+        };
+        let pages = vec![Page {
+            number: 1,
+            text: "…?!\n123".into(),
+        }];
+        let server = Mutex::new(Server::new(tempfile::tempdir().unwrap().path().to_owned()));
+        let (result, _) = settings
+            .translate(
+                &pages,
+                &mut translate::Checkpoint::default(),
+                &server,
+                &AtomicBool::new(false),
+                |_| panic!("unexpected engine startup"),
+            )
+            .unwrap();
+        assert_eq!(result, pages);
+    }
 
     #[test]
     fn automatic_name_is_a_sibling_and_preserves_existing_files() {
