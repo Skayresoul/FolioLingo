@@ -75,7 +75,8 @@ def _start_local():
         exe = folder / "llama-server.exe"
         model = ROOT / "models" / f"{HY_MODEL}.gguf"
         flags |= subprocess.BELOW_NORMAL_PRIORITY_CLASS
-        profile = ["-c", "4096", "-np", "1", "-ngl", "99" if _using_cuda else "0",
+        profile = ["-c", "4096", "-np", "1", "-ngl", "auto" if _using_cuda else "0",
+                   "--cache-ram", "256",
                    "-t", "3", "-tb", "3", "--prio", "-1", "--poll", "0",
                    "--poll-batch", "0", "-fa", "on", "-b", "256", "-ub", "128",
                    "--reasoning", "off", "--chat-template-kwargs", '{"enable_thinking":false}']
@@ -151,6 +152,10 @@ def _hy_payload(model, text):
         "Read the dialogue as a scene. Preserve the meaning of jokes and use natural, concise spoken language.\n"
         "### Rules\nKeep the exact JSON structure, field names, and number of entries. Do not add any explanations.\n"
     )
+    if target == "Russian":
+        prompt += ("Пиши по-русски коротко и естественно, как в живом разговоре. По соседним репликам "
+                   "уточняй смысл шуток, род и обращение на ты или вы. Сохраняй отрицания, паузы и запинки. "
+                   "Не добавляй деталей.\n")
     reference = {k: data[k] for k in ("glossary", "previous", "following", "context", "draft") if data.get(k)}
     if reference:
         prompt += "Use the reference only for context and terminology. Translate only Source Data.\n"

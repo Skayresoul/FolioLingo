@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, OrderedDict
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from importlib.util import find_spec
 import io
@@ -30,7 +32,32 @@ class _Bundled:
     languages: list[str]
 
 
+_session = ContextVar("ocr_session", default=None)
+
+
+@contextmanager
+def reading_book():
+    cache = OrderedDict()
+    token = _session.set(cache)
+    try:
+        yield
+    finally:
+        _session.reset(token)
+        for key, api in cache.items():
+            if key != "command":
+                api.End()
+
+
 def _command() -> list[str] | _Bundled:
+    cache = _session.get()
+    if cache is None:
+        return _find_command()
+    if "command" not in cache:
+        cache["command"] = _find_command()
+    return cache["command"]
+
+
+def _find_command():
     explicit = os.environ.get("TESSERACT_CMD")
     prefix = os.environ.get("TESSDATA_PREFIX")
     if not explicit and not prefix and find_spec("tesserocr") is not None:
@@ -84,14 +111,33 @@ def _packs(cmd: list[str] | _Bundled) -> list[str]:
     return sorted(packs)
 
 
+@contextmanager
+def _bundled_engine(cmd, languages, psm):
+    from tesserocr import PyTessBaseAPI
+
+    cache = _session.get()
+    key = (cmd.path, "+".join(languages), int(psm))
+    if cache is None:
+        with PyTessBaseAPI(path=str(key[0]), lang=key[1], psm=key[2]) as api:
+            yield api
+        return
+    if key not in cache:
+        if len(cache) >= 5:
+            oldest = next(k for k in cache if k != "command")
+            cache.pop(oldest).End()
+        cache[key] = PyTessBaseAPI(path=str(key[0]), lang=key[1], psm=key[2])
+    cache.move_to_end(key)
+    try:
+        yield cache[key]
+    finally:
+        cache[key].Clear()
+        cache[key].ClearAdaptiveClassifier()
+
+
 def _recognize_tiles(cmd, tiles, languages, psm):
     if isinstance(cmd, _Bundled):
         try:
-            from tesserocr import PyTessBaseAPI
-
-            # The Python wheels contain the Tesseract library. No executable,
-            # global TESSDATA_PREFIX or temporary image files are needed.
-            with PyTessBaseAPI(path=str(cmd.path), lang="+".join(languages), psm=int(psm)) as api:
+            with _bundled_engine(cmd, languages, psm) as api:
                 if not set(languages).issubset(api.GetLoadedLanguages()):
                     raise RuntimeError("Не все языки OCR загружены.")
                 rows = []
@@ -193,7 +239,11 @@ def _crop(image, box, *, english=False, quad=None, east=False, cyrillic=False):
     x, y, r, b = box
     if not (0 <= x < r <= image.width and 0 <= y < b <= image.height):
         raise ValueError(f"Область OCR за пределами страницы: {box}")
-    if cyrillic and r - x >= b - y:
+    if quad is None and r - x > 2 * (b - y) and (english or east):
+        # The detector can trim ascenders and the far edge of a final punctuation mark.
+        pad = min(6, max(1, round(.09 * (b - y))))
+        box = (max(0, x-pad), max(0, y-pad), min(image.width, r+2*pad), min(image.height, b+pad))
+    elif cyrillic and r - x >= b - y:
         # Detection often misses the isolated marks above Й, Ё and Ї.
         box = (x, max(0, y - min(12, max(2, round(.13 * (b - y))))), r, b)
     elif east:
@@ -352,6 +402,9 @@ def recognize_lines(image: Image.Image, lines: list[dict], language: str, *,
             for (line, _), tile, (text, score) in zip(batch, tiles, _parse(tsv, len(batch))):
                 if names == ["eng"]:
                     text, score = _english_reading(line, tile, text, score, capitals, refine)
+                elif names == ["kor"] and not vertical and score >= .65:
+                    from .hangul import refine as refine_hangul
+                    text = refine_hangul(image, line["box"], text)
                 elif east:
                     hint = line["text"]
                     if hint in ("?", "!", "？", "！") or (

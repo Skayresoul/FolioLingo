@@ -128,9 +128,9 @@ def _extract(book: Book, number: int, direction: str, language: str, notice) -> 
             if scanned and language not in ("", "rapid"):
                 scanned = detect.recognize_or_keep(image, scanned, language, number, notice)
             elif scanned and not language:
-                from .tesseract import refine_capitals, refine_cjk
+                from .auto_ocr import refine
 
-                scanned = refine_cjk(image, refine_capitals(image, scanned))
+                scanned = refine(image, scanned)
 
         rows = [dict(line, text=text) for line in scanned
                 if (text := _row(line["text"])) and not _stray_dots(line, scanned)]
@@ -154,7 +154,12 @@ def _extract(book: Book, number: int, direction: str, language: str, notice) -> 
     groups = digital + groups
     if digital:
         groups = list(detect._rows(groups, direction == "rtl"))
-    return dict(number=number, size=list(size), groups=groups)
+    result = dict(number=number, size=list(size), groups=groups)
+    if not language and groups:
+        from .auto_ocr import page_hint
+        if hint := page_hint(groups, scanned):
+            result["language"] = hint
+    return result
 
 def read_layout(
     path: Path | str, *, direction: str = "rtl", ocr_language: str = "",
@@ -169,7 +174,8 @@ def read_layout(
         language = ""
     path = Path(path)
     pages = []
-    with Book(path) as book:
+    from .tesseract import reading_book
+    with Book(path) as book, reading_book():
         layout = {"stamp": _stamp(path), "pages": []}
         for number in range(1, len(book) + 1):
             if progress:

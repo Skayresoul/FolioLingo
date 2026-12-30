@@ -16,6 +16,11 @@ _OPEN = "([{«‹（［｛〈《「『【〔〖〘〚“‘"
 _CLOSE = ")]}»›）］｝〉》」』】〕〗〙〛”’、。，：；！？…％.,!?;:%"
 _DASH = "-‐‑‒–—"
 _CJK_SUFFIX = "ー々〻ゝゞヽヾ・ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ"
+_KEEP_NEXT = frozenset(
+    "в во к ко на с со от из из-за из-под для у о об обо по до за без над под при про "
+    "через перед между после возле и а не ни но".split()
+)
+_KEEP_PREVIOUS = {"бы", "б", "ли", "ль", "же", "ж"}
 
 def _region(language, chars):
     code = language.casefold().replace("_", "-")
@@ -156,7 +161,7 @@ def _fit(rows: list[str], rect: fitz.Rect, font: fitz.Font, limit: float, extra_
                 lo = mid
     return size, lines, leading
 
-def _balloon_fit(row, font, widths, limit, fallback, extra_space=0.0):
+def _balloon_fit(row, font, widths, limit, fallback, extra_space=0.0, *, rect=None):
 
     words = []
     start = 0
@@ -173,46 +178,66 @@ def _balloon_fit(row, font, widths, limit, fallback, extra_space=0.0):
                            initial=0.0))
     height = font.ascender - font.descender
     leading = fallback[2]
+    # Only penalize actual word boundaries, including next to dialogue punctuation.
+    weak = [False] + [
+        left.split()[-1].lstrip(_OPEN).casefold() in _KEEP_NEXT
+        or right.split()[0].rstrip(_CLOSE).casefold() in _KEEP_PREVIOUS
+        for left, right in zip(words, words[1:])
+    ] + [False]
+    short = [len(word) <= 2 and all("а" <= c <= "я" for c in word.casefold()) for word in words]
 
     def wrap(size):
+        best = None
         for count in range(1, min(n, 16) + 1):
-            indices = [math.ceil(size * (height / 2 + abs(i-(count-1)/2) * leading)) - 1
-                       for i in range(count)]
-            if indices[0] >= len(widths) or not widths[indices[0]]:
+            if best and count > best[0] + 1:
                 break
-            room = [float(widths[i]) * .99 / size - .20 for i in indices]
+            if widths is None:
+                if (height + leading * (count - 1)) * size > rect.height:
+                    break
+                room = [rect.width * .99 / size - .20] * count
+            else:
+                indices = [math.ceil(size * (height / 2 + abs(i-(count-1)/2) * leading)) - 1
+                           for i in range(count)]
+                if indices[0] >= len(widths) or not widths[indices[0]]:
+                    break
+                room = [float(widths[i]) * .99 / size - .20 for i in indices]
             total = ends[n] - count * space
             if sum(room) < total:
                 continue
 
-            paths = {0: (0.0, [])}
+            paths = {0: (0, 0.0, [])}
             for i, available in enumerate(room):
                 next_paths = {}
-                for start, (cost, lines) in paths.items():
+                for start, (orphans, cost, lines) in paths.items():
                     for end in range(start+1, n - (count-i-1) + 1):
                         used = ends[end] - ends[start] - space
                         if used > available:
                             break
                         score = cost + (used - total/count)**2
-                        if end < n:
-                            if words[end-1].casefold() in {
-                                    "в", "к", "на", "с", "от", "из", "для", "у", "о",
-                                    "и", "а", "не", "ни", "но", "по", "до", "за", "со", "об"}:
-                                score += 14
-                            if words[end].strip(".,?!…").casefold() in {"бы", "ли", "же"}:
-                                score += 10
-                            if used >= 1.5 and words[end-1].endswith(("!", "?", "…")):
-                                score -= 8
-                        if end not in next_paths or score < next_paths[end][0]:
+                        if end < n and used >= 1.5 and words[end-1].endswith(("!", "?", "…")):
+                            score -= 8
+                        isolated = end == start + 1 and short[start]
+                        rank = (orphans + (weak[end] or isolated), score)
+                        if end not in next_paths or rank < next_paths[end][:2]:
                             line = " ".join(words[start:end])
-                            next_paths[end] = score, [*lines, (line, used)]
+                            next_paths[end] = (*rank, [*lines, (line, used)])
                 paths = next_paths
                 if not paths:
                     break
             if n in paths:
-                return paths[n][1]
-        return None
+                orphans, _, lines = paths[n]
+                if not orphans or (best and orphans < best[1]):
+                    return lines
+                # A spare line can keep a preposition with its noun at the same font size.
+                if best:
+                    break
+                best = count, orphans, lines
+        return best[2] if best else None
 
+    if widths is None:
+        size = fallback[0]
+        lines = wrap(size)
+        return (size, lines, leading) if lines else fallback
     lo, hi, best = fallback[0], limit, fallback
     size = hi
     for _ in range(10):
@@ -304,6 +329,8 @@ def draw_text(page: fitz.Page, rect: fitz.Rect, text: str, *, max_size: float,
     fitted = _fit(rows, rect, font, max_size, extra)
     if widths is not None and len(rows) == 1 and not outline:
         fitted = _balloon_fit(rows[0], font, widths, max_size, fitted, extra)
+    elif len(rows) == 1 and len(fitted[1]) > 1 and any("А" <= c <= "я" for c in chars):
+        fitted = _balloon_fit(rows[0], font, None, max_size, fitted, extra, rect=rect)
     size, lines, leading = fitted
     center = (rect.tl + rect.br) / 2
     y = center.y + (font.ascender + font.descender - leading * (len(lines)-1)) * size / 2

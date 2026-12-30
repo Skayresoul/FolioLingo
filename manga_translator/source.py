@@ -57,7 +57,11 @@ def _extract(book, number: int, direction: str, ocr_language: str, notice) -> st
 
     with book.page(number) as image:
         lines = detect_lines(image)
-        lines = recognize_or_keep(image, lines, ocr_language, number, notice)
+        if ocr_language in ("", "auto"):
+            from .auto_ocr import refine
+            lines = refine(image, lines)
+        else:
+            lines = recognize_or_keep(image, lines, ocr_language, number, notice)
     if notice:
         low = sum(not line["text"].strip() or line["confidence"] < 0.60 for line in lines)
         if low:
@@ -102,5 +106,6 @@ def read_source(
 
     from .formats import Book
 
-    with Book(path, max_side=max_side) as book:
+    from .tesseract import reading_book
+    with Book(path, max_side=max_side) as book, reading_book():
         return collect(len(book), lambda n: _extract(book, n, direction, ocr_language.strip(), notice))

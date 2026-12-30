@@ -13,6 +13,9 @@ from PIL import Image
 _LOCK = Lock()
 _SIDE = 1792
 _CJK = r"[\u3000-\u30ff\u3400-\u9fff！？]"
+_CONTRACTION = re.compile(r"(?:n['’]t|['’](?:m|s|t|d|ll|re|ve))\b[!?.,…]*", re.I)
+_CLOSING_MARKS = re.compile(r"[,.?!;:…。！？、]+")
+_FULLWIDTH = str.maketrans("?!", "？！")
 
 
 class MissingLanguage(ValueError):
@@ -34,9 +37,17 @@ def recognize_or_keep(image, lines, language, number, notice):
 
 
 def _join_text(words):
-
-    text = " ".join(w for w in words if w)
-    text = re.sub(fr"(?<={_CJK}) ?([?!])", lambda m: "？" if m[1] == "?" else "！", text)
+    parts = []
+    for word in words:
+        if not word:
+            continue
+        if parts and (_CLOSING_MARKS.fullmatch(word)
+                      or (_CONTRACTION.match(word) and re.search("[A-Za-z]$", parts[-1]))):
+            parts[-1] += word
+        else:
+            parts.append(word)
+    text = " ".join(parts)
+    text = re.sub(fr"(?<={_CJK}) ?([?!]+)", lambda m: m[1].translate(_FULLWIDTH), text)
     return re.sub(fr"(?<={_CJK}) (?={_CJK})", "", text)
 
 @lru_cache(maxsize=1)
@@ -56,7 +67,8 @@ def _engine():
     if factory is not None:
         utils.SessionOptions = limited_options
     try:
-        return RapidOCR(
+        from .script_scan import scanner
+        return scanner(RapidOCR(
             intra_op_num_threads=4, inter_op_num_threads=1,
             use_angle_cls=False, min_height=0, width_height_ratio=-1,
 
@@ -64,7 +76,7 @@ def _engine():
             det_box_thresh=0.43, det_unclip_ratio=1.38,
 
             text_score=0.0,
-        )
+        ))
     finally:
         if factory is not None:
             utils.SessionOptions = factory
@@ -141,7 +153,7 @@ def detect_lines(image: Image.Image) -> list[dict]:
         with _LOCK:
             result, _ = _engine()(np.asarray(crop))
         x, y, r, b = tile
-        for points, hint, score in result or ():
+        for points, hint, score, *scripts in result or ():
             if len(points) < 3 or not all(isfinite(v) for pt in points for v in pt):
                 continue
             xx, yy = zip(*points)
@@ -159,6 +171,8 @@ def detect_lines(image: Image.Image) -> list[dict]:
                 box, tile, (0, 0, *image.size)
             ))
             item = dict(box=box, text=hint.strip(), confidence=round(float(score), 4))
+            if scripts and scripts[0][0]:
+                item["_script"] = scripts[0]
 
             quad = _tilted_quad([[x + float(i) * w / crop.width, y + float(j) * h / crop.height]
                                  for i, j in points])
@@ -174,14 +188,21 @@ def detect_lines(image: Image.Image) -> list[dict]:
     return [dict(id=i, **line) for i, line in enumerate(kept, 1)]
 
 def _vertical(box, text=""):
-
-    return text.strip() not in ("I", "i", "l", "1", "!", "?") and (
-        box[3] - box[1] > 1.4 * (box[2] - box[0]))
+    if box[3] - box[1] <= 1.4 * (box[2] - box[0]):
+        return False
+    text = text.strip()
+    return text not in ("I", "i", "l", "1", "!", "?") and not _CONTRACTION.fullmatch(text)
 
 def _neighbors(first, second):
 
     a, b = first["box"], second["box"]
-    vertical = _vertical(a, first["text"]) or _vertical(b, second["text"])
+    if "_column" in first and "_column" in second:
+        if first["_column"] == second["_column"]:
+            return True
+        if min(a[2], b[2]) > max(a[0], b[0]):
+            return False
+    vertical = ("_column" in first or "_column" in second
+                or _vertical(a, first["text"]) or _vertical(b, second["text"]))
     if vertical:
 
         if any(r - x > 1.4 * (s - y) for x, y, r, s in (a, b)):
@@ -265,12 +286,33 @@ def _split_captions(block):
     return left, right
 
 def _ordered_blocks(block, rtl):
-    if any(_vertical(a["box"], a["text"]) for a in block):
+    if any("_column" in a or _vertical(a["box"], a["text"]) for a in block):
         yield list(_columns(block, rtl))
         return
     for caption in _split_captions(block):
         script_rtl = any(bidirectional(c) in ("R", "AL") for a in caption for c in a["text"])
         yield list(_rows(caption, script_rtl))
+
+def _caption_text(caption):
+    """Undo line wrapping without guessing which visible hyphens are lexical."""
+    parts = []
+    previous = None
+    column = None
+    for line in caption:
+        word = line["text"]
+        if not word:
+            continue
+        if column is not None and line.get("_column") == column:
+            parts[-1] += word
+        elif (previous is not None and len(parts[-1]) >= 2 and parts[-1][-1] in "-‐‑\u00ad"
+                and parts[-1][-2].isalpha() and word[0].isalpha()
+                and line["box"][1] >= (previous[1] + previous[3]) / 2):
+            parts[-1] = parts[-1].removesuffix("\u00ad") + word
+        else:
+            parts.append(word)
+        previous = line["box"]
+        column = line.get("_column")
+    return _join_text(parts)
 
 def group_lines(lines: list[dict], direction: str = "rtl") -> list[dict]:
 
@@ -291,7 +333,7 @@ def group_lines(lines: list[dict], direction: str = "rtl") -> list[dict]:
             groups.append(dict(
                 ids=[a["id"] for a in caption],
                 box=[min(xs), min(ys), max(rs), max(bs)],
-                source=_join_text(a["text"] for a in caption),
+                source=_caption_text(caption),
                 confidence=round(sum(a["confidence"] for a in caption) / len(caption), 4),
             ))
     return list(_rows(groups, rtl))
