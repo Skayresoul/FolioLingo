@@ -1,7 +1,7 @@
 import pymupdf as fitz
 import pytest
 
-from manga_translator.bubble_text import draw_text
+from manga_translator.bubble_text import draw_text, repair_split_ending
 
 def _contents(text):
     return "".join(text.split())
@@ -74,6 +74,83 @@ def test_tall_narrow_balloon_shrinks_without_breaking_words(text):
         assert size < 28
         assert page.get_text().splitlines() == text.split()
         assert rect.contains(_painted_bounds(page))
+
+@pytest.mark.parametrize("split", ["- 7 ", "‐3 ", "\u00ad ", "- "])
+def test_repaired_participle_is_searchable_as_one_word(split):
+    text = repair_split_ending(f"Успокаива{split}ющие звуки леса.", "Calming forest sounds.")
+    assert text == "Успокаивающие звуки леса."
+    with fitz.open() as doc:
+        page = doc.new_page()
+        rect = fitz.Rect(35, 50, 155, 315)
+        draw_text(page, rect, text, max_size=26, style="comic", outline=True)
+        assert "Успокаивающие" in page.get_text()
+        assert _contents(page.get_text()) == _contents(text)
+        assert all(rect.contains(fitz.Rect(box) + (1, 1, -1, -1)) for _, box in page.get_bboxlog())
+
+@pytest.mark.parametrize("text,source", [
+    ("Успокаива- 7 ющие звуки.", "Track 7"),
+    ("Успокаива- 7 ющие звуки.", "Track Ⅶ"),
+    ("Чита- ющие", "Чита- ющие"),
+    ("Успокаива- 7 ющие звуки.", ""),
+    ("Успокаива- 17 ющие звуки.", "Forest sounds"),
+    ("Платформа-7 через 3 минуты.", "Platform seven"),
+    ("Смотри-ка, 7 щенков!", "Seven puppies!"),
+    ("Глава-7 щедра на сюрпризы!", "Chapter seven holds surprises!"),
+    ("Мы придём в 7:30, кто-нибудь ещё идёт?", "Are you coming?"),
+])
+def test_numbered_labels_and_unrelated_hyphens_remain_intact(text, source):
+    assert repair_split_ending(text, source) == text
+
+@pytest.mark.parametrize("profile", [True, False])
+@pytest.mark.parametrize("text,phrase", [
+    ("Рядом с нами кто-нибудь есть?", "кто-нибудь"),
+    ("Пойдём со мной на прогулку в парк?", "на прогулку"),
+    ("Уже 7 минут ищу тебя!", "7 минут"),
+])
+def test_a_small_size_change_keeps_a_phrase_together(profile, text, phrase):
+    from manga_translator.bubble_text import _font
+
+    maximum = 24
+    width = (_font(False).text_length(phrase, fontsize=maximum) + .20 * maximum) * .96 / .99
+    with fitz.open() as doc:
+        page = doc.new_page()
+        rect = fitz.Rect(45, 25, 45 + width, 295)
+        size = draw_text(page, rect, text, max_size=maximum,
+                         widths=[width] * 135 if profile else None)
+        assert maximum * .94 <= size <= maximum
+        rendered = page.get_text().replace("‐", "-")
+        assert phrase in rendered
+        assert " ".join(rendered.split()) == text
+        assert rect.contains(_painted_bounds(page))
+
+def test_preposition_does_not_take_a_whole_line_in_a_tall_balloon():
+    from manga_translator.bubble_text import _font
+
+    maximum = 24
+    width = (_font(False).text_length("для ушей!", fontsize=maximum) + .20 * maximum) * .92 / .99
+    with fitz.open() as doc:
+        page = doc.new_page()
+        rect = fitz.Rect(25, 25, 25 + width, 325)
+        size = draw_text(page, rect, "Эти ноты звучат так приятно… Музыка для ушей!",
+                         max_size=maximum, widths=[width] * 150)
+        assert size >= maximum * .90
+        assert "для ушей!" in page.get_text()
+        assert rect.contains(_painted_bounds(page))
+
+
+@pytest.mark.parametrize("outline", [False, True])
+def test_italic_ink_at_end_of_line_fits_with_its_outline(outline):
+    with fitz.open() as doc:
+        page = doc.new_page()
+        rect = fitz.Rect(35, 30, 105, 290)
+        draw_text(page, rect, "Привет", max_size=35, style="bold", outline=outline)
+        assert page.get_text().strip() == "Привет"
+        for _, box in page.get_bboxlog():
+            assert rect.contains(fitz.Rect(box) + (1, 1, -1, -1))
+        page = doc.new_page()
+        size = draw_text(page, fitz.Rect(35, 30, 405, 125), "Привет", max_size=35,
+                         style="bold", outline=outline, widths=[370] * 47 if not outline else None)
+        assert size == 35
 
 def test_url_can_still_wrap_without_splitting_other_words():
     with fitz.open() as doc:
