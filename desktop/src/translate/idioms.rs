@@ -2,6 +2,14 @@ const LIMIT: usize = 3;
 type Rule = (&'static [&'static str], &'static str);
 
 const EN: &[Rule] = &[
+    (&[" hit the books ", " hitting the books "],
+     "Hit the books — «сесть за учебники», «взяться за учёбу». В вопросе с yet — «уже начал готовиться?»"),
+    (&[" spill the beans ", " spilled the beans ", " spilling the beans "],
+     "Spill the beans о тайне — «проболтаться», «всё выложить». Don't spill the beans — «не проболтайся»."),
+    (&[" count me in ", " count me out "], "В ответ на приглашение count me in — «я с вами», count me out — «я пас»."),
+    (&[" pulling my leg ", " pulling your leg "], "Pull someone's leg — «разыгрывать», «подшучивать»."),
+    (&[" out like a light "], "Out like a light про человека — «сразу вырубился», «уснул как убитый»."),
+    (&[" my lips are sealed "], "My lips are sealed — обещание «я ни слова», «буду нем как рыба», «могила!»."),
     (&[" wait for me ", " wait for us ", " wait up "],
      "Wait for me! — «Подожди меня!», wait for us — «Подожди нас!», wait up — «Постой!». Сохрани, кого просят подождать."),
     (&[" wake up ", " wake me up ", " wake him up ", " wake her up "],
@@ -15,7 +23,7 @@ const EN: &[Rule] = &[
     (&[" im dead ", " i am dead "],
      "I'm dead — от смеха «я сейчас умру!», при угрозе «мне конец». Dead serious — «совершенно серьёзно»."),
     (&[" im cooked ", " i am cooked ", " were cooked ", " were so cooked ", " we are cooked ", " im so cooked "],
-     "I'm cooked — в беде «мне конец», от усталости «я без сил». We're cooked — «нам крышка»."),
+     "I'm cooked — перед экзаменом или при неприятностях «мне конец», «я пропал». We're cooked — «нам крышка». Усталость только по явному контексту."),
     (&[" no way "],
      "No way! — удивление «Да ладно!», отказ «Ни за что!», невозможность «Никак»."),
     (&[" you wish "],
@@ -57,6 +65,14 @@ const EN: &[Rule] = &[
 ];
 
 const ZH: &[Rule] = &[
+    (
+        &["吃土"],
+        "吃土 о деньгах — «сидеть без гроша», «совсем на мели».",
+    ),
+    (
+        &["我请", "我請"],
+        "В кафе конструкция [блюдо] + 我请 означает «[название блюда] за мой счёт». Например 这杯咖啡我请 — «Кофе за мой счёт».",
+    ),
     (&["哈哈"], "哈哈 — смех «ха-ха», сохрани его интенсивность."),
     (
         &["末班车", "末班車"],
@@ -137,6 +153,61 @@ fn english(text: &str) -> (String, bool) {
     (line, stutter)
 }
 
+pub(super) fn scene_hint(
+    source: &str,
+    text: &str,
+    previous: &str,
+    next: &str,
+) -> Option<&'static str> {
+    if !matches!(
+        source.to_lowercase().split(['-', '_']).next()?,
+        "" | "auto" | "en" | "английский" | "english"
+    ) {
+        return None;
+    }
+    let line = english(text).0;
+    if ![" buy it ", " bought it ", " buying it "]
+        .iter()
+        .any(|k| line.contains(k))
+    {
+        return None;
+    }
+    let scene = format!("{}{}{}", english(previous).0, line, english(next).0);
+    let mentions = |words: &[&str]| words.iter().any(|word| scene.contains(word));
+    let money = mentions(&[
+        " price ",
+        " bucks ",
+        " dollars ",
+        " cost ",
+        " sale ",
+        " cash ",
+        " afford ",
+        " cheap ",
+        " store ",
+        " discount ",
+    ]) || [previous, text, next]
+        .iter()
+        .any(|s| s.contains(['$', '€', '£', '¥']));
+    let story = mentions(&[
+        " every word ",
+        " a word of it ",
+        " lie ",
+        " lied ",
+        " excuse ",
+        " fooled ",
+        " bluff ",
+        " story ",
+        " convinced ",
+        " tricked ",
+        " believed ",
+    ]);
+    match (money, story) {
+        (false,true) => Some("Здесь buy it означает «поверить», «купиться на обман». Every word в ответе — «каждому слову»."),
+        (true,false) => Some("В этой сцене buy it — «купить», обсуждают цену."),
+        _ => None
+    }
+}
+
 pub(super) fn hints(source: &str, target: &str, text: &str) -> Vec<&'static str> {
     let language = |s: &str| {
         s.trim()
@@ -198,7 +269,22 @@ pub(super) fn hints(source: &str, target: &str, text: &str) -> Vec<&'static str>
 
 #[cfg(test)]
 mod tests {
-    use super::hints;
+    use super::{hints, scene_hint};
+
+    #[test]
+    fn shopping_and_deception_use_distinct_context() {
+        let hint = |a, b, c| scene_hint("en-US", b, a, c);
+        assert!(hint("", "Did he BUY IT?", "Every word.")
+            .unwrap()
+            .contains("поверить"));
+        assert!(hint("It's on sale!", "I'll buy it.", "")
+            .unwrap()
+            .contains("купить"));
+        assert!(hint("The price of a lie", "I'll buy it.", "").is_none());
+        assert!(hint("", "Buy items", "Every word").is_none());
+        assert!(hint("", "I bought it.", "").is_none());
+        assert!(scene_hint("fr", "I bought it.", "a lie", "").is_none());
+    }
 
     #[test]
     fn different_spellings_give_the_same_guidance() {

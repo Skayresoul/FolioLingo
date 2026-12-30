@@ -115,6 +115,33 @@ pub(super) fn negative_question(text: &str) -> bool {
     })
 }
 
+// A topicalized dish followed by 我请 is an offer to pay. Expand it only
+// for the model, keeping the original line and punctuation for the editor.
+fn meal_offer(text: &str) -> Option<String> {
+    let clause = text.trim_end_matches(['。', '！', '!', '.', '…']);
+    let item = clause
+        .strip_suffix("我请")
+        .or_else(|| clause.strip_suffix("我請"))?;
+    let item = item.trim_end_matches(['，', ',', ' ']);
+    let mut words = item.chars();
+    if !matches!(words.next(), Some('这' | '這' | '那'))
+        || !matches!(
+            words.next(),
+            Some('碗' | '杯' | '顿' | '頓' | '盘' | '盤' | '瓶' | '份')
+        )
+        || !(1..=10).contains(&words.clone().count())
+        || !words.clone().all(|c| matches!(c, '一'..='龿'))
+        || !words.as_str().ends_with([
+            '茶', '面', '麵', '饭', '飯', '啡', '酒', '菜', '汤', '湯', '粉', '奶', '水', '汁',
+            '乐', '樂', '餐', '粥', '肉', '鱼', '魚', '糕', '饺', '餃', '串', '蛋',
+        ])
+    {
+        return None;
+    }
+    let suffix = &text[clause.len()..];
+    Some(format!("{item}算我的{suffix}"))
+}
+
 pub(super) fn guide(lines: &[Line<'_>], target: &str, request: &mut Value, rules: &mut String) {
     if !lines.iter().any(|l| l.text.chars().any(east)) {
         return;
@@ -142,6 +169,12 @@ pub(super) fn guide(lines: &[Line<'_>], target: &str, request: &mut Value, rules
         rules.push_str(" В разговоре на «ты» сохраняй обращение к одному собеседнику, в том числе в повелительных фразах. Отличай 你 от 您 и 你们.");
     }
     for line in lines {
+        if request["glossary"].as_str().is_none_or(|s| s.is_empty()) {
+            if let Some(offer) = meal_offer(line.text) {
+                request["lines"][line.id.to_string()] = json!(offer);
+                continue;
+            }
+        }
         let (normalized, times) = clocks(line.text);
         if !times.is_empty() {
             request["lines"][line.id.to_string()] = json!(normalized);
@@ -180,6 +213,39 @@ pub(super) fn suspect(source: &str, target: &str, original: &str, draft: &str) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn meal_offer_expands_only_complete_statements_without_a_glossary() {
+        assert_eq!(
+            meal_offer("那杯茶我请！").as_deref(),
+            Some("那杯茶算我的！")
+        );
+        assert_eq!(
+            meal_offer("這頓飯，我請。").as_deref(),
+            Some("這頓飯算我的。")
+        );
+        for s in [
+            "我请你来。",
+            "这碗面我请？",
+            "这杯咖啡我请你喝。",
+            "这件事我请",
+            "这碗面不该由我请。",
+        ] {
+            assert_eq!(meal_offer(s), None);
+        }
+        let lines = [Line {
+            id: 1,
+            start: 0,
+            text: "那杯茶我请！",
+        }];
+        let mut request = json!({"lines":{"1": lines[0].text},"glossary":"茶 = чай"});
+        guide(&lines, "ru", &mut request, &mut String::new());
+        assert_eq!(request["lines"]["1"], lines[0].text);
+        request["glossary"] = json!("");
+        guide(&lines, "ru", &mut request, &mut String::new());
+        assert_eq!(request["lines"]["1"], "那杯茶算我的！");
+        assert_eq!(lines[0].text, "那杯茶我请！");
+    }
     #[test]
     fn distinguishes_times_from_decimals_and_durations() {
         assert_eq!(
