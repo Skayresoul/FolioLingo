@@ -76,6 +76,39 @@ class DetectionTests(unittest.TestCase):
                             for x, y, r, b in (a["box"] for a in result)), result)
 
 class GroupingTests(unittest.TestCase):
+    def test_neighboring_captions_keep_their_own_lines(self):
+        def stack(start, center, top, widths):
+            return [
+                line(start + i, [center - w // 2, top + i * 21,
+                                 center + w // 2, top + i * 21 + 24], f"Row{i}")
+                for i, w in enumerate(widths)
+            ]
+
+        # The last line of the upper caption nearly touches the start of the next.
+        upper = stack(1, 164, 10, [68, 88, 78, 72, 96])
+        lower = stack(6, 80, 101, [56, 72, 60, 78])
+        # Here the longest lines meet in the middle. OCR padding overlaps slightly.
+        left = stack(1, 80, 28, [52, 80, 96, 82, 54])
+        right = stack(6, 160, 10, [58, 70, 56])
+        for direction in ("rtl", "ltr"):
+            groups = detect.group_lines(lower + upper, direction)
+            self.assertEqual([g["ids"] for g in groups], [[1, 2, 3, 4, 5], [6, 7, 8, 9]])
+            groups = detect.group_lines(left + right, direction)
+            expected = [[1, 2, 3, 4, 5], [6, 7, 8]]
+            self.assertEqual([g["ids"] for g in groups], expected if direction == "ltr" else expected[::-1])
+
+    def test_repeated_word_gaps_do_not_make_two_captions(self):
+        lines = []
+        for i, (first, second) in enumerate([("Two", "birds"), ("fly", "over"), ("the", "park")]):
+            y = 20 + 24 * i
+            lines.extend([line(2 * i, [10, y, 70, y + 22], first),
+                          line(2 * i + 1, [78, y, 138, y + 22], second)])
+        group, = detect.group_lines(lines)
+        self.assertEqual(group["source"], "Two birds fly over the park")
+        lines.append(line(6, [10, 92, 70, 114], "today."))
+        group, = detect.group_lines(lines)
+        self.assertEqual(group["source"], "Two birds fly over the park today.")
+
     def test_centered_caption_and_narrow_pronoun_keep_reading_order(self):
         page = [
             line(1, [60, 10, 180, 30], "WAIT,"),

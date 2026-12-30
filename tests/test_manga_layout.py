@@ -64,6 +64,29 @@ def test_layout_retains_ocr_boxes_rows_and_empty_pages(tmp_path, monkeypatch, ki
     check_stamp(source, json.loads(json.dumps(layout)))
     assert read_layout(source, direction="ltr")[0][0] == (1, "Left\nOn the right")
 
+@pytest.mark.parametrize("direction", ["ltr", "rtl"])
+def test_side_by_side_ocr_captions_preserve_all_boxes(tmp_path, monkeypatch, direction):
+    source = tmp_path / "captions.png"
+    source.write_bytes(png((320, 180)))
+    left = [[41, 18, 123, 42], [18, 40, 148, 66], [25, 64, 141, 88], [50, 87, 112, 112]]
+    right = [[182, 12, 232, 35], [157, 35, 255, 59], [171, 58, 245, 82]]
+    lines = [
+        dict(box=box, text=word, confidence=score)
+        for boxes, words, score in [(left, "Where is the station?", .8), (right, "Across the street.", .9)]
+        for box, word in zip(boxes, words.split())
+    ]
+    lines.sort(key=lambda line: line["box"][1])
+    monkeypatch.setattr(detect, "detect_lines", lambda _: [dict(line, id=i) for i, line in enumerate(lines)])
+    pages, layout = read_layout(source, direction=direction, ocr_language="rapid")
+    expected = [
+        dict(box=[18, 18, 148, 112], boxes=left, embedded=False, source="Where is the station?", confidence=.8),
+        dict(box=[157, 12, 255, 82], boxes=right, embedded=False, source="Across the street.", confidence=.9),
+    ]
+    if direction == "rtl":
+        expected.reverse()
+    assert pages == [(1, "\n".join(g["source"] for g in expected))]
+    assert layout["pages"][0]["groups"] == expected
+
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
 def test_cropped_rotated_pdf_matches_actual_text_pixels(tmp_path, monkeypatch, rotation):
     source = tmp_path / "crop.pdf"
