@@ -13,8 +13,10 @@ use std::{
 };
 use ui::*;
 mod files;
+mod hy_mt;
 mod i18n;
 mod jobs;
+mod review;
 mod server;
 mod translate;
 mod ui;
@@ -200,8 +202,24 @@ impl Work {
             }
             Work::Translate(pages, opts, illustrated, checkpoint) => {
                 let start = Instant::now();
+                let recovery =
+                    illustrated
+                        .as_ref()
+                        .filter(|_| pages.len() > 1)
+                        .and_then(|(_, layout)| {
+                            translate::recovery::Recovery::for_book(
+                                layout["stamp"].as_str()?,
+                                &opts.from,
+                                &opts.to,
+                                &opts.glossary,
+                                opts.polish,
+                            )
+                        });
                 let (pages, mut notes) = {
                     let mut checkpoint = checkpoint.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(cache) = &recovery {
+                        cache.attach(&mut checkpoint);
+                    }
                     opts.translate(&pages, &mut checkpoint, server, cancel, &notify)
                         .map_err(|error| {
                             let count = checkpoint.completed();
@@ -230,6 +248,9 @@ impl Work {
                     )
                     .map(|(path, warnings)| {
                         notes.extend(warnings);
+                        if let Some(cache) = recovery {
+                            cache.clear();
+                        }
                         path
                     })
                 });
@@ -293,7 +314,7 @@ struct App {
 }
 
 fn intro() -> &'static str {
-    tr("Local LLM · Файлы обрабатываются на этом компьютере")
+    tr("Hy-MT3-7B · Экорежим · Перевод на этом компьютере")
 }
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 enum Primary {
@@ -486,6 +507,9 @@ impl App {
                 work.run(&root, &server, &cancel, |s| emit(Message::Progress(s)))
             })
             .unwrap_or_else(|_| Err(tr("Не удалось выполнить операцию.").into()));
+            if let Ok(server) = server.lock() {
+                server.stop_handle().stop();
+            }
             emit(Message::Done(result));
         });
     }
@@ -1013,8 +1037,18 @@ fn same_path(a: &Path, b: &Path) -> bool {
 
 fn main() {
     i18n::init();
-    let arguments = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let arguments: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     if !ui::setup::prepare(&project_root()) {
+        return;
+    }
+    if arguments
+        .first()
+        .is_some_and(|v| v == Path::new("--review") || v == Path::new("--letter"))
+    {
+        if let Err(error) = review::run(&project_root(), &arguments) {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
         return;
     }
     match Window::new() {
@@ -1298,4 +1332,93 @@ fn local_model() {
         println!("{:?}, {:?} in {:?}", result, notes, time.elapsed());
         assert!(result[0].text.contains(['а', 'е', 'о', 'и']));
     }
+}
+
+#[test]
+#[ignore = "requires the local model and PDF helper"]
+fn reopen_book_and_resume_automatic_export() {
+    let root = project_root();
+    let temp = tempfile::tempdir().unwrap();
+    let original = temp.path().join("Book.pdf");
+    let cancel = AtomicBool::new(false);
+    let server = Mutex::new(server::Server::new(root.clone()));
+    let run = |work: Work| work.run(&root, &server, &cancel, |_| {}).unwrap();
+    let initial = ["Good morning!", "Where is the station?"]
+        .iter()
+        .enumerate()
+        .map(|(i, text)| Page {
+            number: i + 1,
+            text: text.to_string(),
+        })
+        .collect();
+    run(Work::Save(original.clone(), initial));
+    let open = || {
+        let Output::Opened(_, pages, _, Some(layout)) =
+            run(Work::Open(original.clone(), "en".into()))
+        else {
+            panic!("missing layout")
+        };
+        (pages, layout)
+    };
+    let (pages, layout) = open();
+    let cache = translate::recovery::Recovery::for_book(
+        layout["stamp"].as_str().unwrap(),
+        "en",
+        "ru",
+        "",
+        false,
+    )
+    .unwrap();
+    let mut saved = translate::Checkpoint::default();
+    cache.attach(&mut saved);
+    let mut calls = 0;
+    let interrupted = translate::resume(
+        &pages,
+        ("en", "ru", "", false),
+        &mut saved,
+        |_, _| {
+            calls += 1;
+            if calls == 1 {
+                Ok(r#"{"lines":{"1":"Утренний привет!"}}"#.into())
+            } else {
+                Err("interrupted".into())
+            }
+        },
+        |_, _| {},
+    );
+    assert!(interrupted.is_err());
+    assert_eq!(saved.completed(), 1);
+    drop(saved);
+    let settings = jobs::Settings {
+        from: "en".into(),
+        to: "ru".into(),
+        glossary: String::new(),
+        polish: false,
+        lettering: jobs::Lettering::default(),
+    };
+    let (pages, layout) = open();
+    let Output::Translated {
+        pages,
+        pdf: Some(Ok(output)),
+        ..
+    } = run(Work::Translate(
+        pages,
+        settings,
+        Some((original.clone(), Arc::new(layout))),
+        Arc::default(),
+    ))
+    else {
+        panic!("missing export")
+    };
+    assert!(pages[0].text.contains("Утренний привет!"));
+    assert!(pages[1].text.contains(['а', 'е', 'и', 'о']));
+    assert_ne!(original, output);
+    let Output::Opened(_, exported, _, _) = run(Work::Open(output, "ru".into())) else {
+        panic!("cannot open exported PDF")
+    };
+    assert_eq!(exported.len(), 2);
+    assert!(exported[0].text.contains("Утренний привет!"));
+    let mut check = translate::Checkpoint::default();
+    cache.attach(&mut check);
+    assert_eq!(check.completed(), 0);
 }
