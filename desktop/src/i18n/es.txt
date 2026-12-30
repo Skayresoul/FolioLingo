@@ -143,7 +143,7 @@ Se usará el glosario
 Traducción de página copiada
 Portapapeles no disponible
 Iniciar…
-Para escaneos, elige el idioma de origen. Solo se traduce el texto.
+Si la confianza es baja, elige el idioma de origen manualmente y vuelve a abrir el escaneo. Solo se traduce el texto.
 Traducción editada
 Preparando el motor…
 No se encontró un nombre libre.
@@ -263,3 +263,7 @@ Reintentando la traducción
 Se conservó el texto original
 El traductor no devolvió ninguna línea. Vuelve a traducir.
 Continuar desde la última página completada
+Varios idiomas
+Auto · Confianza alta
+Auto · Confianza media
+Auto · Confianza baja

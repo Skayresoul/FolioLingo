@@ -143,7 +143,7 @@ Das Glossar wird bei der Übersetzung berücksichtigt
 Seitenübersetzung kopiert
 Zwischenablage nicht verfügbar
 Starten…
-Wählen Sie bei Scans zuerst die Ausgangssprache. Die Übersetzungsengine erhält nur Text.
+Bei geringer Sicherheit wählen Sie die Ausgangssprache manuell und öffnen Sie den Scan erneut. Die Übersetzungsengine erhält nur Text.
 Übersetzung bearbeitet
 Übersetzungsengine wird vorbereitet…
 Kein freier Dateiname gefunden.
@@ -263,3 +263,7 @@ Dateien fehlen oder sind beschädigt. Entpacken Sie das gesamte Archiv und versu
 Originaltext beibehalten
 Der Übersetzer hat keine einzige Zeile zurückgegeben. Versuchen Sie es erneut.
 Ab der letzten fertigen Seite fortsetzen
+Mehrere Sprachen
+Automatisch · Hohe Sicherheit
+Automatisch · Mittlere Sicherheit
+Automatisch · Geringe Sicherheit
