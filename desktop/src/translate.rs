@@ -196,6 +196,7 @@ fn unique_lines<'de, D: de::Deserializer<'de>>(d: D) -> Result<HashMap<String, S
 struct Translation {
     text: String,
     uncertain: bool,
+    broken_word: bool,
     original: bool,
 }
 
@@ -241,6 +242,7 @@ fn parse(raw: &str, lines: &[Line<'_>]) -> Option<Vec<Translation>> {
                     .collect::<Vec<_>>()
                     .join(" "),
                 uncertain: uncertain.contains(&key),
+                broken_word: false,
                 original: false,
             })
         })
@@ -309,6 +311,9 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
         if let Some(draft) = draft {
             system.push_str(if ru { RUSSIAN_EDIT } else { EDIT });
             for (line, result) in lines.iter().zip(draft) {
+                if result.broken_word {
+                    system.push_str(&format!("\nВ реплике {} проверь цифру после дефиса. Если это ошибка переноса или распознавания, восстанови целое слово. Сохрани настоящие числа и коды.", line.id));
+                }
                 let missing = quality::missing_literals(line.text, &result.text);
                 if !missing.is_empty() {
                     data["preserve"][line.id.to_string()] = json!(missing);
@@ -369,6 +374,7 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
                 return Ok(vec![Translation {
                     text: lines[0].text.into(),
                     uncertain: true,
+                    broken_word: false,
                     original: true,
                 }]);
             }
@@ -382,11 +388,14 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
             return Ok(result);
         };
         let check: Vec<bool> = output
-            .iter()
+            .iter_mut()
             .enumerate()
             .map(|(i, draft)| {
                 let original = lines[i].text;
-                copied_caption(self.target, original, &draft.text)
+                draft.broken_word =
+                    quality::review_word_breaks(self.target, original, &mut draft.text);
+                draft.broken_word
+                    || copied_caption(self.target, original, &draft.text)
                     || !quality::missing_literals(original, &draft.text).is_empty()
                     || east::suspect(self.source, self.target, original, &draft.text)
                     || (draft.uncertain
@@ -397,11 +406,12 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
             .collect();
         if self.polish || check.contains(&true) {
             if let Some(edited) = self.request(lines, before, after, Some(&output))? {
-                for (i, (draft, edit)) in output.iter_mut().zip(edited).enumerate() {
+                for (i, (draft, mut edit)) in output.iter_mut().zip(edited).enumerate() {
                     let original = lines[i].text;
                     if (self.polish || check[i])
                         && !(draft.text == original
                             && quality::already_russian(self.source, self.target, original))
+                        && !quality::review_word_breaks(self.target, original, &mut edit.text)
                         && !quality::loses_script(self.target, &draft.text, &edit.text)
                         && quality::missing_literals(original, &edit.text).is_empty()
                         && !east::suspect(self.source, self.target, lines[i].text, &edit.text)
@@ -410,6 +420,7 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
                     {
                         draft.text = edit.text;
                         draft.uncertain |= edit.uncertain;
+                        draft.broken_word = false;
                     }
                 }
             } else {
@@ -419,6 +430,7 @@ impl<F: FnMut(&str, &str) -> Result<String, String>> Engine<'_, F> {
             }
         }
         for (line, draft) in lines.iter().zip(&mut output) {
+            draft.uncertain |= draft.broken_word;
             if quality::added_language_label(self.source, self.target, line.text, &draft.text) {
                 draft.text = line.text.to_owned();
             }
@@ -815,6 +827,52 @@ mod tests {
         );
         assert_eq!(notes.len(), 1);
         assert!(notes[0].contains("реплика 3"));
+    }
+
+    #[test]
+    fn repairs_clear_breaks_and_only_flags_unresolved_digits_after_review() {
+        for polish in [false, true] {
+            let mut attempts = 0;
+            let (pages, warnings) = translate(
+                &[page(
+                    4,
+                    "The readers.\nA wonderful view!\nAmazing!\nThe train.",
+                )],
+                "en",
+                "ru",
+                "",
+                polish,
+                |system, req| {
+                    attempts += 1;
+                    let reply = if attempts == 1 {
+                        json!({
+                            "1":"Чита- 5 ющие.", "2":"Прекра- 4 сный вид!",
+                            "3":"Потряса- 2 юще!", "4":"Поезд."
+                        })
+                    } else {
+                        let payload = crate::hy_mt::payload(system, req);
+                        let prompt = payload["messages"][0]["content"].as_str().unwrap();
+                        assert!(prompt.contains("В реплике 2 проверь цифру"));
+                        assert!(prompt.contains("В реплике 3 проверь цифру"));
+                        assert!(!prompt.contains("В реплике 1 проверь цифру"));
+                        json!({
+                            "1":"Читающие.", "2":"Прекрасный вид!",
+                            "3":"Потряса- 2 юще!", "4":"Поезд- 9 прибыл."
+                        })
+                    };
+                    Ok(crate::hy_mt::normalize(reply.to_string()))
+                },
+                |_, _| {},
+            )
+            .unwrap();
+            assert_eq!(attempts, 2);
+            assert_eq!(
+                pages[0].text,
+                "Читающие.\nПрекрасный вид!\nПотряса- 2 юще!\nПоезд."
+            );
+            assert_eq!(warnings.len(), 1);
+            assert!(warnings[0].contains("Стр. 4, реплика 3"));
+        }
     }
 
     #[test]
