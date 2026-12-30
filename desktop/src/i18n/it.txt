@@ -143,7 +143,7 @@ Il glossario verrà usato
 Traduzione della pagina copiata
 Appunti non disponibili
 Avvia…
-Per le scansioni scegli la lingua di partenza. Si traduce solo il testo.
+Se il riconoscimento è incerto, scegli la lingua di partenza e riapri la scansione. Si traduce solo il testo.
 Traduzione modificata
 Avvio del motore…
 Nessun nome disponibile.
@@ -263,3 +263,7 @@ Nuovo tentativo di traduzione
 Testo originale mantenuto
 Il traduttore non ha restituito nessuna battuta. Riprova a tradurre.
 Riprendi dall’ultima pagina completata
+Più lingue
+Auto · Affidabilità alta
+Auto · Affidabilità media
+Auto · Affidabilità bassa

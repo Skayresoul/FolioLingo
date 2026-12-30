@@ -25,22 +25,32 @@ The clip compares the original and exported PDFs. Actual translation time depend
 
 ## Get started
 
-| Platform | Download 1.1.3 | First launch |
+| Platform | Public downloads (1.1.5) | First launch |
 | --- | --- | --- |
-| Windows x64 | [Setup.exe](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.3/FolioLingo-1.1.3-Windows-x64-Setup.exe) | Install and open **FolioLingo** |
-| macOS, Apple Silicon or Intel | [ZIP](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.3/FolioLingo-1.1.3-macOS.zip) | Extract and run `Web.command` |
-| Linux, x64 or ARM64 with glibc | [tar.gz](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.3/FolioLingo-1.1.3-Linux.tar.gz) | Extract and run `sh ./web.sh` |
+| Windows x64 | [Setup.exe](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.5/FolioLingo-1.1.5-Windows-x64-Setup.exe) | Install and open **FolioLingo** |
+| macOS, Apple Silicon or Intel | [ZIP](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.5/FolioLingo-1.1.5-macOS.zip) | Extract and run `Web.command` |
+| Linux, x64 or ARM64 with glibc | [tar.gz](https://github.com/Skayresoul/FolioLingo/releases/download/v1.1.5/FolioLingo-1.1.5-Linux.tar.gz) | Extract and run `sh ./web.sh` |
 
 **The first launch needs internet access.** FolioLingo prepares a private Python environment, installs OCR and llama.cpp, verifies the model and runs a test translation. Subsequent translations work offline without an account, API key or separate model server.
 
-- **Windows 1.1.3** uses [Tencent Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B-GGUF) Q4_K_M (5.15 GB). Allow about 6 GB of downloads and 10 GB of free disk space. Upgrading keeps the previous Qwen file.
+- **Windows** uses [Tencent Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B-GGUF) Q4_K_M (5.15 GB). Allow about 6 GB of downloads and 10 GB of free disk space. Upgrading keeps the previous Qwen file.
 - **macOS and Linux** use [Qwen3-4B-Instruct-2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) Q4_K_M (2.50 GB). Allow about 3 GB of downloads and 8 GB of free disk space.
 
 Windows includes the native Rust desktop app. All three packages include a local web interface and a CLI. The macOS and Linux archives are experimental. See the [setup and recovery guide](packaging/INSTALL.md) for system requirements and upgrade notes.
 
+## Changes in 1.1.5
+
+Leave the source on **Detect language** to let the reader compare local OCR results for each line. It checks the writing system before transcription and can reassemble vertical columns that the detector split into several pieces. The Windows language selector shows the current page's likely language and a high, medium or low confidence level. A page can contain several languages. The hint never forces the rest of the book to use that language.
+
+Confidence describes the evidence for a language, not a measured accuracy rate. Very short captions, shared Chinese and Japanese characters, stylized fonts and scans with missing language packs can be ambiguous. For a known language, select it before opening the book. Language hints apply to pages with layout information. The translation model still reads pasted and mixed-language dialogue line by line.
+
+## Changes in 1.1.4
+
+The Windows desktop app uses dialogue context to interpret more colloquial expressions and checks for missing codes and addresses during proofreading. The local engine adapts to available GPU memory and releases the model before exporting a single book. OCR keeps split contractions together, and the lettering engine keeps short Russian prepositions with the next word when space allows.
+
 ## Translate a chapter on Windows
 
-1. Open a PDF, CBZ, ZIP, image or folder. Select the source language for scans, then choose the output language.
+1. Choose **Detect language** or the source language. Open a PDF, CBZ, ZIP, image or folder and choose the output language.
 2. Check a few pages. Use **Edit text** to correct names, dialogue or line breaks.
 3. Choose **Translate and save PDF**. The app writes a new file next to the original.
 
@@ -60,7 +70,7 @@ FolioLingo reads embedded PDF text where possible and uses local OCR for scans. 
 
 The default engine listens on a temporary loopback port and requires a session key. Document images stay in the document tools. Only dialogue, context and glossary entries go to the local LLM. Python tools can cache translations locally. Disable the cache in settings or pass `--no-cache` to the CLI.
 
-The Windows 1.1.3 desktop app runs one translation at a time with three CPU threads, a 4,096-token context and short pauses between requests. Setup installs the CPU engine. See the [installation guide](packaging/INSTALL.md) for optional CUDA support.
+The Windows desktop app runs one translation at a time with three CPU threads, a 4,096-token context and short pauses between requests. Setup installs the CPU engine. See the [installation guide](packaging/INSTALL.md) for optional CUDA support.
 
 ### From source
 

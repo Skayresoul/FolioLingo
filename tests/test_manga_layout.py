@@ -52,6 +52,7 @@ def test_layout_retains_ocr_boxes_rows_and_empty_pages(tmp_path, monkeypatch, ki
     assert len(layout["pages"]) == len(pages)
     assert layout["pages"][0] == {
         "number": 1, "size": [700, 450],
+        "language": {"code": "en", "confidence": .78},
         "groups": [
             dict(box=[350, 10, 470, 52], boxes=[[350, 10, 470, 30], [350, 32, 470, 52]],
                  embedded=False, source="On the right", confidence=0.7),

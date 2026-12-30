@@ -76,6 +76,33 @@ class DetectionTests(unittest.TestCase):
                             for x, y, r, b in (a["box"] for a in result)), result)
 
 class GroupingTests(unittest.TestCase):
+    def test_narrow_negative_suffix_stays_in_its_sentence(self):
+        lines = [
+            line(1, [50, 20, 190, 42], "WAIT"),
+            line(2, [194, 22, 204, 41], "!"),
+            line(3, [80, 45, 160, 67], "I CAN"),
+            line(4, [165, 47, 177, 66], "’T"),
+        ]
+        for direction in ("ltr", "rtl"):
+            group, = detect.group_lines(lines, direction)
+            self.assertEqual(group["source"], "WAIT! I CAN’T")
+            self.assertEqual(group["ids"], [1, 2, 3, 4])
+        self.assertEqual(detect._join_text(["I", "'M", "SURE", "!", "?"]), "I'M SURE!?")
+        self.assertEqual(detect._join_text(["We", "wo", "n’t."]), "We won’t.")
+        self.assertEqual(detect._join_text(["本当", "?!", "はい"]), "本当？！はい")
+
+    def test_wrap_preserves_visible_hyphens_and_drops_only_soft_hyphens(self):
+        for start, end, expected in [
+            ("WELL-", "KNOWN", "WELL-KNOWN"), ("KO-", "SAN!", "KO-SAN!"),
+            ("W-", "WAIT!", "W-WAIT!"), ("UNDER\u00ad", "STAND?", "UNDERSTAND?"),
+            ("TAKE —", "THIS!", "TAKE — THIS!"), ("OR -", "MAYBE", "OR - MAYBE"),
+        ]:
+            lines = [line(1, [30, 10, 110, 30], start), line(2, [30, 34, 110, 54], end)]
+            group, = detect.group_lines(lines)
+            self.assertEqual(group["source"], expected)
+        same_row = [line(1, [30, 10, 110, 30], "LEFT-"), line(2, [115, 10, 166, 30], "AND")]
+        self.assertEqual(detect.group_lines(same_row)[0]["source"], "LEFT- AND")
+
     def test_neighboring_captions_keep_their_own_lines(self):
         def stack(start, center, top, widths):
             return [

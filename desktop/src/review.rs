@@ -42,8 +42,11 @@ fn save(path: &Path, value: Value) -> Result<(), String> {
     }
     let mut file =
         tempfile::NamedTempFile::new_in(path.parent().unwrap()).map_err(|e| e.to_string())?;
-    serde_json::to_writer(&mut file, &value).map_err(|e| e.to_string())?;
-    file.flush().map_err(|e| e.to_string())?;
+    {
+        let mut writer = std::io::BufWriter::new(&mut file);
+        serde_json::to_writer(&mut writer, &value).map_err(|e| e.to_string())?;
+        writer.flush().map_err(|e| e.to_string())?;
+    }
     file.persist_noclobber(path)
         .map_err(|e| e.error.to_string())?;
     Ok(())

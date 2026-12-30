@@ -143,7 +143,7 @@ Glossary enabled for translation
 Page translation copied
 Clipboard unavailable
 Start…
-For scans, choose the source language first. The translation engine receives text only.
+If confidence is low, choose the source language manually and reopen the scan. The translation engine receives text only.
 Translation edited
 Starting the translation engine…
 Could not find an available file name.
@@ -263,3 +263,7 @@ Retrying translation
 Original text kept
 The translator returned no lines. Try translating again.
 Resume from the last completed page
+Multiple languages
+Auto · High confidence
+Auto · Medium confidence
+Auto · Low confidence

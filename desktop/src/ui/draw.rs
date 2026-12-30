@@ -526,13 +526,23 @@ pub unsafe fn button(d: &DRAWITEMSTRUCT) {
         }
         FROM | TO => {
             p.shape(r, 9, feel, edge);
-            let sub = if id == FROM {
-                tr("Оригинал")
+            let (sub, language) = if id == FROM {
+                label
+                    .split_once('\n')
+                    .and_then(|(_, hint)| hint.split_once('\n'))
+                    .unwrap_or((tr("Оригинал"), label.as_str()))
             } else {
-                tr("Перевод")
+                (tr("Перевод"), label.as_str())
             };
             p.label(s.rect(10, 2, w - 38, 17), sub, 13, 400, MUTED, DT_LEFT);
-            p.label(s.rect(10, 19, w - 44, 29), &label, 18, 600, color, DT_LEFT);
+            p.label(
+                s.rect(10, 19, w - 44, 29),
+                language,
+                18,
+                600,
+                color,
+                DT_LEFT,
+            );
             p.label(rect(w - 33, 24), "\u{e70d}", 13, -400, MUTED, DT_CENTER);
         }
         SWAP => {

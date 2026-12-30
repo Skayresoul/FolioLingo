@@ -143,7 +143,7 @@ Le glossaire sera pris en compte lors de la traduction
 Traduction de la page copiée
 Presse-papiers indisponible
 Démarrer…
-Pour les scans, choisissez d’abord la langue source. Le moteur de traduction reçoit uniquement le texte.
+Si la détection est incertaine, choisissez la langue source et rouvrez le scan. Le moteur de traduction reçoit uniquement le texte.
 Traduction modifiée
 Préparation du moteur de traduction…
 Aucun nom de fichier disponible.
@@ -263,3 +263,7 @@ Nouvelle tentative de traduction
 Texte original conservé
 Le traducteur n’a renvoyé aucune réplique. Relancez la traduction.
 Reprendre à partir de la dernière page terminée
+Plusieurs langues
+Auto · Confiance élevée
+Auto · Confiance moyenne
+Auto · Confiance faible
