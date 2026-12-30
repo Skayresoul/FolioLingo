@@ -21,6 +21,8 @@ _BATCH = 24
 _EAST = {"jpn", "chi_sim", "chi_tra"}
 _KANA = re.compile(r"[\u3041-\u3096\u30a1-\u30fa]")
 _HAN = re.compile(r"[\u3400-\u9fff]")
+_STRAY_MARK = re.compile(r"[|\\_~{}\[\]]")
+_SPACED_LETTERS = re.compile(r"\b[A-Za-z] [A-Za-z] [A-Za-z]\b")
 
 @dataclass(frozen=True)
 class _Bundled:
@@ -111,6 +113,28 @@ def available_languages() -> list[str]:
 
     return _packs(_command())
 
+def _outlined_title(tone):
+    """Separate bold glyphs when the background shows through between words."""
+    import cv2
+
+    height = tone.shape[0]
+    for values in (tone, 1 - tone):
+        ink = (values < .4).astype(np.uint8)
+        if ink.mean() < .4:
+            continue
+        _, labels, stats, _ = cv2.connectedComponentsWithStats(ink)
+        _, _, w, h, area = stats[1:].T
+        letters = (h > .5 * height) & (h < height) & (w < 1.2 * height)
+        if letters.sum() < 4 or area[letters].sum() < .25 * ink.size:
+            continue
+        # The thin background sliver runs between both edges. Letters
+        # enclosed in their own outline never span the whole crop.
+        bridges = (h == height) & (area < .3 * w * h)
+        if bridges.any():
+            ink[np.r_[False, bridges][labels]] = 0
+            return Image.fromarray(255 - 255 * ink)
+    return None
+
 def _lettering(tile: Image.Image) -> Image.Image | None:
 
     import cv2
@@ -120,6 +144,10 @@ def _lettering(tile: Image.Image) -> Image.Image | None:
     if hi - lo < 150:
         return None
     tone = (pixels - float(lo)) / float(hi - lo)
+    if tile.height >= 32 and tile.width > 2 * tile.height:
+        title = _outlined_title(tone)
+        if title is not None:
+            return title
 
     def contrast(values):
 
@@ -131,7 +159,11 @@ def _lettering(tile: Image.Image) -> Image.Image | None:
 
     if contrast(1 - tone) > contrast(tone):
         tone = 1 - tone
-    clean = np.clip((tone - .08) * float(hi - lo) * 8.5 + 127.5, 0, 255)
+    # Preserve antialiased strokes until after scaling. The darkest few
+    # percent alone can be just disconnected dots at small font sizes.
+    background = np.median(np.r_[tone[0], tone[-1], tone[:, 0], tone[:, -1]])
+    cutoff = max(.2, min(.70, float(background) * .95))
+    clean = np.clip(tone * (255 / cutoff), 0, 255)
 
     shear = .22
     upright = cv2.warpAffine(clean, np.array([[1, shear, 0], [0, 1, 0]], dtype=np.float32),
@@ -211,30 +243,48 @@ def _conflicting_repeats(first, second):
     a, b = pattern(first), pattern(second)
     return bool(a and b and a.isdisjoint(b))
 
+def _word_breaks(text):
+    # A run of single letters is usually a split word, not extra boundaries.
+    return -1 if _SPACED_LETTERS.search(text) else text.count(" ")
+
 def _english_reading(line, tile, text, score, capitals, refine):
     hint, confidence = line["text"], line.get("confidence", 0)
     if len(text) <= 4 and _ellipsis(tile):
         return "...", .9
     if max(confidence, score) < .30 and _conflicting_repeats(hint, text):
         return "", 0
-
+    if not hint and (re.fullmatch(r"[-–—_/\\|~^ ]+", text)
+                     or (score < .70 and _STRAY_MARK.search(text))):
+        return "", 0
     letters = re.findall("[A-Za-z]", hint)
-    if (confidence >= .55 and 2 <= len(letters) <= 10 and " " not in hint and _latin_hint(hint)
-            and 2 * len(re.findall("[A-Za-z]", text)) < len(letters)):
+    if refine and (score < .70 or (not letters and score + .08 < confidence)):
         return hint, confidence
-    if refine and (score < .70 or (score + .08 < confidence
-                                  and text.replace(" ", "").upper() != hint.replace(" ", "").upper())):
+    if (not text or (score < .55 and score <= confidence)) and any(c.isalnum() for c in hint):
         return hint, confidence
-    if confidence >= .60 and hint.isascii() and any(c.isalpha() for c in hint):
 
+    if letters and _latin_hint(hint):
         rest = re.sub(r"^[|1\[]\s*", "", text)
-        if (len(rest) > 1 and (rest != text or hint.startswith("I "))
+        if (confidence >= .55 and len(rest) > 1 and (rest != text or hint.startswith("I "))
                 and ("I" + rest).replace(" ", "").upper() == hint.replace(" ", "").upper()):
             text = "I " + rest
-        if not text or score < .55:
-            return hint, confidence
-        if " " in hint and " " not in text and hint.replace(" ", "").upper() == text.upper():
-            text = hint
+
+        # RapidOCR often joins words. Trust additional word boundaries when
+        # the letters agree, but require a clear gain to change the reading.
+        same = hint.replace(" ", "").upper() == text.replace(" ", "").upper()
+        if same:
+            if (_word_breaks(hint), confidence) > (_word_breaks(text), score):
+                text = hint
+            score = max(confidence, score)
+        elif confidence >= .50:
+            if 2 * len(re.findall("[A-Za-z]", text)) < len(letters):
+                return hint, confidence
+            spaced = (_word_breaks(text) > _word_breaks(hint) and score >= .70
+                      and re.sub("[^A-Za-z0-9]", "", hint).upper()
+                      == re.sub("[^A-Za-z0-9]", "", text).upper())
+            if not spaced and score < max(.70, confidence + .08):
+                return hint, confidence
+            if _STRAY_MARK.search(text) and not _STRAY_MARK.search(hint):
+                return hint, confidence
     if capitals and len(text) <= 5 and text.lower() == hint.lower():
         text = text.upper()
     return text, score
@@ -300,7 +350,7 @@ def recognize_lines(image: Image.Image, lines: list[dict], language: str, *,
                      for line, quad in batch]
             tsv = _recognize_tiles(cmd, tiles, chosen, psm)
             for (line, _), tile, (text, score) in zip(batch, tiles, _parse(tsv, len(batch))):
-                if english:
+                if names == ["eng"]:
                     text, score = _english_reading(line, tile, text, score, capitals, refine)
                 elif east:
                     hint = line["text"]
